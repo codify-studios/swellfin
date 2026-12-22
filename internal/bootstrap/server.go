@@ -9,9 +9,10 @@ import (
 	"time"
 
 	"github.com/codify-studios/swellfin/internal/config"
+	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/auth"
 	"github.com/codify-studios/swellfin/internal/modules/projects"
-	workspaces "github.com/codify-studios/swellfin/internal/modules/workspaces"
+	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/cache"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
@@ -57,6 +58,11 @@ func RunServer(ctx context.Context, cfg config.Config) error {
 		cfg.SessionCookieSecure,
 	)
 
+	// Audit
+	auditService := audit.NewService(store.Client)
+
+	slog.Info("audit service initialized")
+
 	// Authentication
 	authService, err := auth.NewService(store.Client)
 	if err != nil {
@@ -66,6 +72,7 @@ func RunServer(ctx context.Context, cfg config.Config) error {
 	authHandler := httptransport.NewAuthHandler(
 		authService,
 		sessionManager,
+		auditService,
 	)
 
 	slog.Info("authentication initialized")
@@ -75,10 +82,12 @@ func RunServer(ctx context.Context, cfg config.Config) error {
 
 	slog.Info("workspace service initialized")
 
+	// Projects
 	projectService := projects.NewService(
 		store.Client,
 		workspaceService,
 	)
+
 	slog.Info("project service initialized")
 
 	// RPC Router
