@@ -68,7 +68,7 @@ jobs:
           auto-install: true
 
       - name: Setup Atlas
-        uses: ariga/setup-atlas@28f0b75814c08b1a265b75713c120cfad46433ae
+        uses: ariga/setup-atlas@faac62728ba43fdb33f8a304971906342cc5b724
         with:
           version: "v1.4.0"
 
