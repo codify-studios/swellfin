@@ -1,0 +1,55 @@
+name: swellfin-dev
+
+services:
+  postgres:
+    image: postgres:19
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_USER: ${SWELLFIN_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${SWELLFIN_POSTGRES_PASSWORD}
+      POSTGRES_DB: ${SWELLFIN_POSTGRES_DB}
+
+    ports:
+      - "127.0.0.1:${SWELLFIN_POSTGRES_PORT}:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  valkey:
+    image: valkey/valkey:9-alpine
+    restart: unless-stopped
+
+    command:
+      - valkey-server
+      - --requirepass
+      - ${SWELLFIN_VALKEY_PASSWORD}
+      - --appendonly
+      - "yes"
+
+    environment:
+      VALKEYCLI_AUTH: ${SWELLFIN_VALKEY_PASSWORD}
+
+    ports:
+      - "127.0.0.1:${SWELLFIN_VALKEY_PORT}:6379"
+
+    volumes:
+      - valkey_data:/data
+
+    healthcheck:
+      test: ["CMD", "valkey-cli", "PING"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:
+  valkey_data:

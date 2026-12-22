@@ -1,0 +1,173 @@
+package rpc
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+
+	"github.com/centrifugal/centrifuge"
+	"github.com/google/uuid"
+
+	"github.com/codify-studios/swellfin/internal/modules/projects"
+	"github.com/codify-studios/swellfin/internal/modules/workspaces"
+	"github.com/codify-studios/swellfin/internal/platform/realtime"
+)
+
+var errProjectConflict = &centrifuge.Error{
+	Code:    409,
+	Message: "project conflict",
+}
+
+type listProjectsRequest struct {
+	WorkspaceID uuid.UUID `json:"workspaceId"`
+}
+
+type createProjectRequest struct {
+	WorkspaceID uuid.UUID `json:"workspaceId"`
+	projects.CreateInput
+}
+
+func (r *Router) listProjects(
+	ctx context.Context,
+	userID string,
+	data []byte,
+) (centrifuge.RPCReply, error) {
+	actorID, err := uuid.Parse(userID)
+	if err != nil || actorID == uuid.Nil {
+		return centrifuge.RPCReply{},
+			centrifuge.ErrorUnauthorized
+	}
+
+	input, err := decodeRequest[listProjectsRequest](data)
+	if err != nil {
+		return centrifuge.RPCReply{}, err
+	}
+
+	if input.WorkspaceID == uuid.Nil {
+		return centrifuge.RPCReply{},
+			centrifuge.ErrorBadRequest
+	}
+
+	result, err := r.projectService.List(
+		ctx,
+		actorID,
+		input.WorkspaceID,
+	)
+	if err != nil {
+		return centrifuge.RPCReply{},
+			mapProjectError(ctx, err)
+	}
+
+	return encodeProjectReply(
+		ctx,
+		projects.ListResponse{
+			Projects: result,
+		},
+	)
+}
+
+func (r *Router) createProject(
+	ctx context.Context,
+	userID string,
+	data []byte,
+) (centrifuge.RPCReply, error) {
+	actorID, err := uuid.Parse(userID)
+	if err != nil || actorID == uuid.Nil {
+		return centrifuge.RPCReply{},
+			centrifuge.ErrorUnauthorized
+	}
+
+	input, err := decodeRequest[createProjectRequest](data)
+	if err != nil {
+		return centrifuge.RPCReply{}, err
+	}
+
+	if input.WorkspaceID == uuid.Nil {
+		return centrifuge.RPCReply{},
+			centrifuge.ErrorBadRequest
+	}
+
+	result, err := r.projectService.Create(
+		ctx,
+		actorID,
+		input.WorkspaceID,
+		input.CreateInput,
+	)
+	if err != nil {
+		return centrifuge.RPCReply{},
+			mapProjectError(ctx, err)
+	}
+
+	if r.publisher != nil {
+		err := r.publisher.PublishWorkspaceEvent(
+			input.WorkspaceID,
+			realtime.EventProjectCreated,
+		)
+
+		if err != nil {
+			slog.WarnContext(
+				ctx,
+				"workspace event publication failed",
+				"workspace_id", input.WorkspaceID.String(),
+				"event_type", realtime.EventProjectCreated,
+				"error", err,
+			)
+		} else {
+			slog.DebugContext(
+				ctx,
+				"workspace event published",
+				"workspace_id", input.WorkspaceID.String(),
+				"event_type", realtime.EventProjectCreated,
+			)
+		}
+	}
+
+	return encodeProjectReply(ctx, result)
+}
+
+func mapProjectError(
+	ctx context.Context,
+	err error,
+) error {
+	switch {
+	case errors.Is(err, workspaces.ErrAccessDenied):
+		return centrifuge.ErrorPermissionDenied
+
+	case errors.Is(err, projects.ErrInvalidInput):
+		return centrifuge.ErrorBadRequest
+
+	case errors.Is(err, projects.ErrConflict):
+		return errProjectConflict
+
+	default:
+		slog.ErrorContext(
+			ctx,
+			"project operation failed",
+			"error", err,
+		)
+
+		return centrifuge.ErrorInternal
+	}
+}
+
+func encodeProjectReply(
+	ctx context.Context,
+	value any,
+) (centrifuge.RPCReply, error) {
+	data, err := json.Marshal(value)
+	if err != nil {
+		slog.ErrorContext(
+			ctx,
+			"project response encoding failed",
+			"error", err,
+		)
+
+		return centrifuge.RPCReply{},
+			centrifuge.ErrorInternal
+	}
+
+	return centrifuge.RPCReply{
+		Data: data,
+	}, nil
+}

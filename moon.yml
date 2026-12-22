@@ -1,0 +1,84 @@
+language: go
+
+fileGroups:
+  backend:
+    - 'cmd/**/*'
+    - 'internal/**/*'
+    - 'tests/**/*'
+    - 'go.mod'
+    - 'go.sum'
+
+  migrations:
+    - 'db/migrations/**/*'
+    - 'atlas.hcl'
+
+tasks:
+  dev:
+    command: 'go run ./cmd/server'
+    inputs:
+      - '@group(backend)'
+    options:
+      cache: false
+      persistent: true
+
+  build:
+    command: 'go build -o bin/swellfin-server ./cmd/server'
+    inputs:
+      - '@group(backend)'
+    outputs:
+      - 'bin/swellfin-server'
+
+  test:
+    command: 'go test ./...'
+    inputs:
+      - '@group(backend)'
+
+  lint:
+    command: 'go vet ./...'
+    inputs:
+      - '@group(backend)'
+
+  format:
+    command: 'go fmt ./...'
+    inputs:
+      - '@group(backend)'
+    options:
+      cache: false
+
+  generate:
+    command: 'go generate ./internal/platform/database/ent'
+    inputs:
+      - '@group(backend)'
+    options:
+      cache: false
+
+  migrate-diff:
+    command: 'bash scripts/migrate-diff.sh'
+    inputs:
+      - '@group(backend)'
+      - '@group(migrations)'
+      - 'scripts/migrate-diff.sh'
+    options:
+      cache: false
+
+  migrate-apply:
+    script: |
+      set -a
+      source .env
+      set +a
+      atlas migrate apply --env local
+    inputs:
+      - '@group(migrations)'
+    options:
+      cache: false
+
+  migrate-status:
+    script: |
+      set -a
+      source .env
+      set +a
+      atlas migrate status --env local
+    inputs:
+      - '@group(migrations)'
+    options:
+      cache: false

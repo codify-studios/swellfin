@@ -1,0 +1,16 @@
+language: typescript
+
+tasks:
+  dev:
+    command: "pnpm exec vite"
+    options:
+      cache: false
+      persistent: true
+
+  build:
+    command: "pnpm run build"
+    outputs:
+      - "dist"
+
+  lint:
+    command: "pnpm exec oxlint src"

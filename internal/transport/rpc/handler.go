@@ -1,0 +1,130 @@
+package rpc
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"time"
+
+	"github.com/centrifugal/centrifuge"
+	"github.com/google/uuid"
+
+	"github.com/codify-studios/swellfin/internal/modules/auth"
+	"github.com/codify-studios/swellfin/internal/platform/logging"
+)
+
+const rpcTimeout = 10 * time.Second
+
+func (r *Router) handleRPC(
+	parent context.Context,
+	connectedUserID string,
+	event centrifuge.RPCEvent,
+) (reply centrifuge.RPCReply, err error) {
+	ctx, cancel := context.WithTimeout(parent, rpcTimeout)
+	defer cancel()
+
+	ctx = logging.WithRequestID(ctx, uuid.New())
+
+	startedAt := time.Now()
+
+	method := "unknown"
+
+	switch event.Method {
+	case "system.ping",
+		"workspace.list",
+		"project.list",
+		"project.create":
+
+		method = event.Method
+	}
+
+	defer func() {
+		level := slog.LevelDebug
+		status := "success"
+
+		switch {
+		case errors.Is(err, centrifuge.ErrorUnauthorized):
+			level = slog.LevelWarn
+			status = "unauthorized"
+
+		case errors.Is(err, centrifuge.ErrorPermissionDenied):
+			level = slog.LevelWarn
+			status = "permission_denied"
+
+		case errors.Is(err, centrifuge.ErrorBadRequest):
+			status = "bad_request"
+
+		case errors.Is(err, centrifuge.ErrorInternal):
+			level = slog.LevelError
+			status = "internal_error"
+
+		case errors.Is(err, centrifuge.ErrorMethodNotFound):
+			status = "method_not_found"
+
+		case errors.Is(err, errProjectConflict):
+			status = "conflict"
+
+		case err != nil:
+			level = slog.LevelWarn
+			status = "failed"
+		}
+
+		slog.Log(
+			ctx,
+			level,
+			"rpc completed",
+			"method", method,
+			"user_id", connectedUserID,
+			"status", status,
+			"duration_ms", time.Since(startedAt).Milliseconds(),
+		)
+	}()
+
+	userID, err := r.validateSession(
+		ctx,
+		sessionToken(ctx),
+	)
+
+	if errors.Is(err, auth.ErrInvalidCredentials) {
+		return centrifuge.RPCReply{},
+			centrifuge.ErrorUnauthorized
+	}
+
+	if err != nil {
+		return centrifuge.RPCReply{},
+			centrifuge.ErrorInternal
+	}
+
+	if userID != connectedUserID {
+		return centrifuge.RPCReply{},
+			centrifuge.ErrorUnauthorized
+	}
+
+	switch method {
+	case "system.ping":
+		return centrifuge.RPCReply{
+			Data: []byte(`{"status":"ok"}`),
+		}, nil
+
+	case "workspace.list":
+		return r.listWorkspaces(ctx, userID)
+
+	case "project.list":
+		return r.listProjects(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "project.create":
+		return r.createProject(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	default:
+		return centrifuge.RPCReply{},
+			centrifuge.ErrorMethodNotFound
+	}
+}

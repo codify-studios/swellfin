@@ -1,0 +1,94 @@
+package audit
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/google/uuid"
+
+	"github.com/codify-studios/swellfin/internal/platform/database/ent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/logging"
+)
+
+var ErrInvalidEvent = errors.New("invalid audit event")
+
+type Service struct {
+	client *ent.Client
+}
+
+func NewService(client *ent.Client) *Service {
+	return &Service{
+		client: client,
+	}
+}
+
+func (s *Service) Record(
+	ctx context.Context,
+	event Event,
+) error {
+	if requestID := logging.RequestID(ctx); requestID != uuid.Nil {
+		event.RequestID = requestID
+	}
+
+	if err := validateEvent(event); err != nil {
+		return err
+	}
+
+	builder := s.client.AuditEvent.Create().
+		SetActorType(event.ActorType).
+		SetAction(string(event.Action)).
+		SetResourceType(string(event.ResourceType)).
+		SetOutcome(event.Outcome)
+
+	if event.WorkspaceID != uuid.Nil {
+		builder.SetWorkspaceID(event.WorkspaceID)
+	}
+
+	if event.ActorID != uuid.Nil {
+		builder.SetActorID(event.ActorID)
+	}
+
+	if event.ResourceID != uuid.Nil {
+		builder.SetResourceID(event.ResourceID)
+	}
+
+	if event.RequestID != uuid.Nil {
+		builder.SetRequestID(event.RequestID)
+	}
+
+	if _, err := builder.Save(ctx); err != nil {
+		return fmt.Errorf(
+			"record audit event: %w",
+			err,
+		)
+	}
+
+	return nil
+}
+
+func validateEvent(event Event) error {
+	switch event.Action {
+	case ActionProjectCreated:
+		if event.ActorType != auditevent.ActorTypeUser ||
+			event.ActorID == uuid.Nil ||
+			event.WorkspaceID == uuid.Nil ||
+			event.ResourceType != ResourceProject ||
+			event.ResourceID == uuid.Nil ||
+			event.Outcome != auditevent.OutcomeSuccess {
+			return fmt.Errorf(
+				"%w: invalid project creation event",
+				ErrInvalidEvent,
+			)
+		}
+
+	default:
+		return fmt.Errorf(
+			"%w: unsupported action",
+			ErrInvalidEvent,
+		)
+	}
+
+	return nil
+}

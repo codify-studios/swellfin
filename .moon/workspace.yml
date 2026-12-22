@@ -1,0 +1,7 @@
+projects:
+  backend: '.'
+  web: 'apps/web'
+
+vcs:
+  client: git
+  defaultBranch: main

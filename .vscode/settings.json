@@ -1,0 +1,18 @@
+{
+  "oxc.enable.oxfmt": true,
+  "oxc.enable.oxlint": true,
+
+  "oxc.path.oxfmt": "apps/web/node_modules/.bin/oxfmt",
+  "oxc.path.oxlint": "apps/web/node_modules/.bin/oxlint",
+
+  "editor.formatOnSave": true,
+  "editor.formatOnSaveMode": "file",
+
+  "[javascript][javascriptreact][typescript][typescriptreact]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode"
+  },
+
+  "[go]": {
+    "editor.defaultFormatter": "golang.go"
+  }
+}
