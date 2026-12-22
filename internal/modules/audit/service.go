@@ -83,6 +83,34 @@ func validateEvent(event Event) error {
 			)
 		}
 
+	case ActionAuthLogin, ActionAuthLogout:
+		if event.ActorType != auditevent.ActorTypeUser ||
+			event.ActorID == uuid.Nil ||
+			event.WorkspaceID != uuid.Nil ||
+			event.ResourceType != ResourceUser ||
+			event.ResourceID != event.ActorID ||
+			event.Outcome != auditevent.OutcomeSuccess ||
+			event.RequestID == uuid.Nil {
+			return fmt.Errorf(
+				"%w: invalid authentication event",
+				ErrInvalidEvent,
+			)
+		}
+
+	case ActionSetupCompleted:
+		if event.ActorType != auditevent.ActorTypeSystem ||
+			event.ActorID != uuid.Nil ||
+			event.WorkspaceID == uuid.Nil ||
+			event.ResourceType != ResourceUser ||
+			event.ResourceID == uuid.Nil ||
+			event.Outcome != auditevent.OutcomeSuccess ||
+			event.RequestID == uuid.Nil {
+			return fmt.Errorf(
+				"%w: invalid setup event",
+				ErrInvalidEvent,
+			)
+		}
+
 	default:
 		return fmt.Errorf(
 			"%w: unsupported action",

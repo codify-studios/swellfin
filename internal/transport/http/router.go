@@ -18,7 +18,7 @@ func NewRouter(
 	router := chi.NewRouter()
 
 	// Global middleware
-	router.Use(middleware.RequestID)
+	router.Use(requestIDMiddleware)
 	router.Use(middleware.Recoverer)
 
 	// Health

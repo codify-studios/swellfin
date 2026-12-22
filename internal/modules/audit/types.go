@@ -10,12 +10,16 @@ type Action string
 
 const (
 	ActionProjectCreated Action = "project.created"
+	ActionAuthLogin      Action = "auth.login"
+	ActionAuthLogout     Action = "auth.logout"
+	ActionSetupCompleted Action = "setup.completed"
 )
 
 type ResourceType string
 
 const (
 	ResourceProject ResourceType = "project"
+	ResourceUser    ResourceType = "user"
 )
 
 type Event struct {
