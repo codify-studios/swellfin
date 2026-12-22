@@ -9,9 +9,14 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/codify-studios/swellfin/actions/workflows/ci.yml"><img src="https://github.com/codify-studios/swellfin/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
+</p>
+
+<p align="center">
+  <a href="docs/development.md">Documentation</a> ·
   <a href="ROADMAP.md">Roadmap</a> ·
   <a href="https://github.com/codify-studios/swellfin/issues">Issues</a> ·
-  <a href="https://github.com/codify-studios/swellfin/milestones">Milestones</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a> ·
   <a href="LICENSE">AGPL-3.0</a>
 </p>
 
@@ -31,6 +36,7 @@ The goal is a single workflow for connecting a Git repository, building an OCI a
 - **Realtime communication** — Centrifuge RPC and workspace events over WebSocket.
 - **Logging and audit** — structured logging with request IDs and transactional audit events for project creation.
 - **Web interface** — responsive workspace navigation, project views and light, dark and system themes.
+- **Continuous integration** — backend and frontend quality checks, isolated Go integration tests, vulnerability scanning and protected main-branch workflows.
 
 ## Technology stack
 
@@ -44,54 +50,62 @@ The goal is a single workflow for connecting a Git repository, building an OCI a
 | UI | shadcn/ui, Tailwind CSS, Base UI |
 | Tooling | Moon, pnpm |
 | Automated testing | Go unit and integration tests |
+| Continuous integration | GitHub Actions, Dependabot, govulncheck, pnpm audit |
 
 ## Architecture
 
 The web application uses HTTP for authentication and a persistent WebSocket connection for application RPC and realtime workspace events. The Go backend validates sessions and enforces authorization before accessing workspace resources. PostgreSQL stores persistent application data and audit events, while Valkey supports sessions and realtime messaging.
 
-State-changing operations write their required audit events in the same database transaction. Realtime notifications are sent after a successful commit; clients reload authoritative state when needed.
+Operations that require audit records persist those records in the same transaction as the state change. Realtime notifications are sent after successful commits; clients reload authoritative state when needed.
 
 ## Repository structure
 
 ```text
+.github/         CI workflows and dependency update configuration
 apps/web/        React web application
 cmd/             Server, administration CLI and migration entry points
-internal/        Backend modules, platform services and transports
 db/migrations/   Versioned database migrations
 deploy/compose/  Local infrastructure configuration
+docs/            Project documentation
+internal/        Backend modules, platform services and transports
 scripts/         Development and maintenance scripts
 ```
 
 ## Local development
 
-Use the toolchain versions configured in the repository. Development requires Go, Node.js, pnpm, Moon, Atlas, PostgreSQL and Valkey.
+Use the toolchain versions defined in [`.prototools`](.prototools). Install Go, Node.js, pnpm, Moon, Atlas and Docker Compose before starting. PostgreSQL and Valkey are provided by the local Compose configuration.
+
+### Quick start
 
 ```bash
 git clone https://github.com/codify-studios/swellfin.git
 cd swellfin
 
 go mod download
-pnpm install
+pnpm install --frozen-lockfile
 test -e .env || cp .env.example .env
 ```
 
-Review `.env` and configure the local PostgreSQL and Valkey connections. Use the infrastructure configuration under `deploy/compose/` to provision the required services. Keep real credentials out of version control.
+Review `.env` and configure the local services. For plain HTTP development only, set `SWELLFIN_SESSION_COOKIE_SECURE=false` if necessary. Keep real credentials out of version control.
 
-Once the database is running and `.env` contains a valid local database URL, apply the migrations:
+Start the infrastructure and apply the database migrations:
 
 ```bash
-(
-  set -a
-  . ./.env || exit 1
-  set +a
-  atlas migrate apply --env local
-)
+docker compose --env-file .env \
+  -f deploy/compose/compose.dev.yml \
+  up -d --wait --wait-timeout 120
+
+moon run backend:migrate-apply
 ```
 
-For a new installation, inspect the administration CLI setup command to configure the initial account and workspace:
+Initialize the first owner and workspace on a new database:
 
 ```bash
-go run ./cmd/cli setup --help
+go run ./cmd/cli setup \
+  --email owner@example.com \
+  --name "Local Owner" \
+  --workspace "Local Workspace" \
+  --slug local
 ```
 
 Start the backend and web application in separate terminals:
@@ -101,31 +115,25 @@ moon run backend:dev
 ```
 
 ```bash
-pnpm --dir apps/web dev
+moon run web:dev
 ```
 
-Open the address printed by Vite. The development web server proxies authentication and WebSocket requests to the Go backend.
+Open the address printed by Vite and sign in with the account created during setup.
+
+For detailed configuration, database migrations, the dedicated integration-test stack and troubleshooting, see the [Local Development Guide](docs/development.md).
 
 ### Quality checks
 
-Backend:
+From the repository root:
 
 ```bash
 moon run backend:format
 moon run backend:lint
 moon run backend:test
+pnpm --dir apps/web check
 ```
 
-Web application:
-
-```bash
-cd apps/web
-pnpm format
-pnpm lint:ci
-pnpm build
-```
-
-All automated unit and integration tests are written in Go. Integration tests require the configured PostgreSQL and Valkey services. Use a separate, migrated test database, not the development or production database. Tests requiring external services may be skipped when their environment variables are absent.
+All automated unit and integration tests are written in Go. The frontend is checked through formatting, linting, TypeScript compilation and production builds. Integration tests requiring PostgreSQL or Valkey can be skipped if their environment variables are not configured. For complete coverage, use the [isolated integration-test environment](docs/development.md#isolated-integration-tests).
 
 ## Roadmap
 
@@ -140,11 +148,20 @@ All automated unit and integration tests are written in Go. Integration tests re
 
 See the [full roadmap](ROADMAP.md) for individual issues and planned outcomes. Detailed acceptance criteria and current progress are tracked in [GitHub Issues](https://github.com/codify-studios/swellfin/issues) and [Milestones](https://github.com/codify-studios/swellfin/milestones).
 
+## Documentation
+
+| Guide | Description |
+| --- | --- |
+| [Local Development](docs/development.md) | Environment setup, migrations, tests and development commands |
+| [Contributing](CONTRIBUTING.md) | Engineering conventions, branches, commits and pull requests |
+| [Security Policy](SECURITY.md) | Private vulnerability reporting and security practices |
+| [Development Roadmap](ROADMAP.md) | Planned capabilities and upcoming milestones |
+
 ## Contributing
 
-Contributions and feedback are welcome. Discuss larger architectural changes in a GitHub issue before implementing them. Keep changes focused, include relevant Go tests and run the quality checks before opening a pull request.
+Contributions and feedback are welcome. Discuss larger changes in a GitHub issue before implementing them, keep pull requests focused and run the quality checks before requesting a merge.
 
-Please avoid reporting sensitive security details or credentials in public issues. Use the repository's private vulnerability reporting feature if available, or request a private reporting channel without disclosing the vulnerability publicly.
+Read the [contribution guidelines](CONTRIBUTING.md) for details. Report security vulnerabilities privately according to the [security policy](SECURITY.md), not through public issues.
 
 ## License
 
