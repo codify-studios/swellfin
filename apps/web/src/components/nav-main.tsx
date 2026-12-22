@@ -1,5 +1,5 @@
 import { useMenu } from "@refinedev/core";
-import { Link } from "react-router";
+import { Link, useMatch } from "react-router";
 
 import {
   SidebarGroup,
@@ -9,10 +9,15 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { useSidebar } from "@/components/ui/sidebar-context";
+import { projectsPath } from "@/lib/projects";
+import { useWorkspace } from "@/providers/workspace-context";
 
 export function NavMain() {
   const { menuItems, selectedKey } = useMenu();
   const { isMobile, setOpenMobile } = useSidebar();
+  const { activeWorkspace } = useWorkspace();
+
+  const projectsRoute = useMatch("/projects/*");
 
   return (
     <SidebarGroup>
@@ -24,12 +29,16 @@ export function NavMain() {
             return null;
           }
 
+          const destination = name === "projects" ? projectsPath(activeWorkspace?.id) : route;
+
+          const active = projectsRoute ? name === "projects" : key === selectedKey;
+
           return (
             <SidebarMenuItem key={key}>
               <SidebarMenuButton
                 tooltip={label ?? name}
-                isActive={key === selectedKey}
-                render={<Link to={route} />}
+                isActive={active}
+                render={<Link to={destination} />}
                 className="rounded-md"
                 onClick={() => {
                   if (isMobile) {

@@ -38,6 +38,34 @@ export function projectQueryKey(userId: string | undefined, workspaceId: string 
   return ["swellfin", "projects", userId, workspaceId] as const;
 }
 
+export function projectDetailQueryKey(
+  userId: string | undefined,
+  workspaceId: string | undefined,
+  projectId: string | undefined,
+) {
+  return [...projectQueryKey(userId, workspaceId), "detail", projectId] as const;
+}
+
+export function projectsPath(workspaceId?: string): string {
+  if (!workspaceId) {
+    return "/projects";
+  }
+
+  return `/projects?${new URLSearchParams({ workspaceId }).toString()}`;
+}
+
+export function projectPath(workspaceId: string, projectId: string): string {
+  return `/projects/${encodeURIComponent(workspaceId)}/${encodeURIComponent(projectId)}`;
+}
+
+export function getProjectErrorCode(error: unknown): number | undefined {
+  if (isRecord(error) && typeof error.code === "number") {
+    return error.code;
+  }
+
+  return undefined;
+}
+
 export async function listProjects(client: Centrifuge, workspaceId: string): Promise<Project[]> {
   const response = await client.rpc("project.list", {
     workspaceId,
@@ -60,6 +88,25 @@ export async function listProjects(client: Centrifuge, workspaceId: string): Pro
   }
 
   return records;
+}
+
+export async function getProject(
+  client: Centrifuge,
+  workspaceId: string,
+  projectId: string,
+): Promise<Project> {
+  const response = await client.rpc("project.get", {
+    workspaceId,
+    projectId,
+  });
+
+  const data: unknown = response.data;
+
+  if (!isProject(data) || data.workspaceId !== workspaceId || data.id !== projectId) {
+    throw new Error("Invalid project response.");
+  }
+
+  return data;
 }
 
 export async function createProject(

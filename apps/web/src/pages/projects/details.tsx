@@ -1,0 +1,280 @@
+import { useGetIdentity } from "@refinedev/core";
+import { useQuery } from "@tanstack/react-query";
+import { State } from "centrifuge";
+import { ArrowLeftIcon, FolderIcon, RefreshCwIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { Link, useParams } from "react-router";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { Identity } from "@/lib/auth";
+import {
+  getProject,
+  getProjectErrorCode,
+  projectDetailQueryKey,
+  projectsPath,
+  type Project,
+} from "@/lib/projects";
+import { cn } from "@/lib/utils";
+import { useRealtime } from "@/providers/realtime-context";
+import { useWorkspace } from "@/providers/workspace-context";
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+const NIL_UUID = "00000000-0000-0000-0000-000000000000";
+
+const dateFormatter = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+function isUUID(value: string | undefined): value is string {
+  return typeof value === "string" && value !== NIL_UUID && UUID_PATTERN.test(value);
+}
+
+function formatDate(value: string): string {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Unavailable";
+  }
+
+  return dateFormatter.format(date);
+}
+
+function projectErrorMessage(error: unknown): string {
+  switch (getProjectErrorCode(error)) {
+    case 101:
+      return "Your session is no longer valid. Please sign in again.";
+
+    case 103:
+      return "You do not have permission to access this project.";
+
+    case 107:
+      return "The project request is invalid.";
+
+    case 404:
+      return "This project could not be found.";
+
+    default:
+      return "Project details could not be loaded.";
+  }
+}
+
+function ProjectDetailMessage({ message, error = false }: { message: string; error?: boolean }) {
+  return (
+    <Card className="rounded-md">
+      <CardContent
+        className={cn("py-8 text-sm", error ? "text-destructive" : "text-muted-foreground")}
+      >
+        {error ? <p role="alert">{message}</p> : <output>{message}</output>}
+      </CardContent>
+    </Card>
+  );
+}
+function ProjectDetailsSkeleton() {
+  return (
+    <div className="space-y-6">
+      <output className="sr-only">Loading project details...</output>
+
+      <div aria-hidden="true" className="flex items-center gap-4">
+        <Skeleton className="size-12 rounded-md" />
+
+        <div className="space-y-2">
+          <Skeleton className="h-7 w-48" />
+          <Skeleton className="h-4 w-32" />
+        </div>
+      </div>
+
+      <div aria-hidden="true" className="grid gap-4 lg:grid-cols-2">
+        <Skeleton className="h-40 rounded-md" />
+        <Skeleton className="h-72 rounded-md" />
+      </div>
+    </div>
+  );
+}
+
+function ProjectDetails({ project, workspaceName }: { project: Project; workspaceName: string }) {
+  return (
+    <div className="space-y-6">
+      <header className="flex items-center gap-4">
+        <div className="flex size-12 shrink-0 items-center justify-center rounded-md border bg-muted">
+          <FolderIcon className="size-6" />
+        </div>
+
+        <div className="min-w-0 space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight wrap-break-word">{project.name}</h1>
+
+          <p className="text-sm wrap-break-word text-muted-foreground">
+            {workspaceName} / {project.slug}
+          </p>
+        </div>
+      </header>
+
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Card className="min-w-0 rounded-md">
+          <CardHeader>
+            <CardTitle>Description</CardTitle>
+          </CardHeader>
+
+          <CardContent>
+            {project.description ? (
+              <p className="text-sm leading-relaxed wrap-break-word whitespace-pre-wrap text-muted-foreground">
+                {project.description}
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">No description provided.</p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="min-w-0 rounded-md">
+          <CardHeader>
+            <CardTitle>Project information</CardTitle>
+          </CardHeader>
+
+          <CardContent>
+            <dl className="grid gap-5 sm:grid-cols-2">
+              <div className="min-w-0 space-y-1">
+                <dt className="text-xs text-muted-foreground">Workspace</dt>
+
+                <dd className="text-sm font-medium wrap-break-word">{workspaceName}</dd>
+              </div>
+
+              <div className="min-w-0 space-y-1">
+                <dt className="text-xs text-muted-foreground">Slug</dt>
+
+                <dd className="font-mono text-sm break-all">{project.slug}</dd>
+              </div>
+
+              <div className="min-w-0 space-y-1 sm:col-span-2">
+                <dt className="text-xs text-muted-foreground">Project ID</dt>
+
+                <dd className="font-mono text-xs break-all">{project.id}</dd>
+              </div>
+
+              <div className="min-w-0 space-y-1">
+                <dt className="text-xs text-muted-foreground">Created</dt>
+
+                <dd className="text-sm">
+                  <time dateTime={project.createdAt}>{formatDate(project.createdAt)}</time>
+                </dd>
+              </div>
+
+              <div className="min-w-0 space-y-1">
+                <dt className="text-xs text-muted-foreground">Last updated</dt>
+
+                <dd className="text-sm">
+                  <time dateTime={project.updatedAt}>{formatDate(project.updatedAt)}</time>
+                </dd>
+              </div>
+            </dl>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+export default function ProjectDetailsPage() {
+  const params = useParams<{
+    workspaceId: string;
+    id: string;
+  }>();
+
+  const workspaceId = params.workspaceId?.toLowerCase();
+  const projectId = params.id?.toLowerCase();
+
+  const { data: identity } = useGetIdentity<Identity>();
+  const { client, connection } = useRealtime();
+  const { status, workspaces } = useWorkspace();
+
+  const userId = identity?.id;
+  const connected = connection === State.Connected;
+
+  const validRoute = isUUID(workspaceId) && isUUID(projectId);
+
+  const workspace = workspaces.find((item) => item.id === workspaceId);
+
+  const enabled =
+    connected && status === "ready" && validRoute && Boolean(userId) && Boolean(workspace);
+
+  const query = useQuery({
+    queryKey: projectDetailQueryKey(userId, workspaceId, projectId),
+
+    queryFn: () => {
+      if (!isUUID(workspaceId) || !isUUID(projectId)) {
+        throw new Error("Invalid project identifiers.");
+      }
+
+      return getProject(client, workspaceId, projectId);
+    },
+
+    enabled,
+
+    staleTime: 0,
+    gcTime: 0,
+
+    retry: (failureCount, error) => {
+      const code = getProjectErrorCode(error);
+
+      if (code === 101 || code === 103 || code === 107 || code === 404) {
+        return false;
+      }
+
+      return failureCount < 1;
+    },
+  });
+
+  let content: ReactNode;
+
+  if (!validRoute) {
+    content = <ProjectDetailMessage message="This project could not be found." error />;
+  } else if (!connected) {
+    content = <ProjectDetailMessage message="Realtime connection unavailable." />;
+  } else if (status === "error") {
+    content = <ProjectDetailMessage message="Workspaces could not be loaded." error />;
+  } else if (status === "loading" || !userId) {
+    content = <ProjectDetailsSkeleton />;
+  } else if (!workspace) {
+    content = (
+      <ProjectDetailMessage message="You do not have permission to access this workspace." error />
+    );
+  } else if (query.isError) {
+    content = <ProjectDetailMessage message={projectErrorMessage(query.error)} error />;
+  } else if (query.isPending || query.isFetching || !query.data) {
+    content = <ProjectDetailsSkeleton />;
+  } else {
+    content = <ProjectDetails project={query.data} workspaceName={workspace.name} />;
+  }
+
+  return (
+    <section className="space-y-6">
+      <div className="flex items-center justify-between gap-4">
+        <Link
+          to={projectsPath(workspace?.id)}
+          className="inline-flex items-center gap-2 rounded-sm text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ArrowLeftIcon className="size-4" />
+          Back to projects
+        </Link>
+
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={!enabled || query.isFetching}
+          onClick={() => {
+            void query.refetch();
+          }}
+          className="rounded-md"
+        >
+          <RefreshCwIcon className={cn("size-4", query.isFetching && "animate-spin")} />
+          Refresh
+        </Button>
+      </div>
+
+      {content}
+    </section>
+  );
+}

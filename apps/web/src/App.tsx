@@ -10,6 +10,7 @@ import { ThemeProvider } from "@/components/refine-ui/theme/theme-provider";
 import DashboardPage from "@/pages/dashboard";
 import LoginPage from "@/pages/login";
 import ProjectsPage from "@/pages/projects";
+import ProjectDetailsPage from "@/pages/projects/details";
 import { authProvider } from "@/providers/auth-provider";
 import { RealtimeProvider } from "@/providers/realtime-provider";
 import { WorkspaceProvider } from "@/providers/workspace-provider";
@@ -26,6 +27,7 @@ const resources = [
   {
     name: "projects",
     list: "/projects",
+    show: "/projects/:workspaceId/:id",
     meta: {
       label: "Projects",
       icon: <FolderIcon />,
@@ -75,6 +77,7 @@ export default function App() {
             >
               <Route index element={<DashboardPage />} />
               <Route path="projects" element={<ProjectsPage />} />
+              <Route path="projects/:workspaceId/:id" element={<ProjectDetailsPage />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />

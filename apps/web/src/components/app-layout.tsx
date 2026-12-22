@@ -1,6 +1,6 @@
 import { useMenu } from "@refinedev/core";
 import { State } from "centrifuge";
-import { Outlet } from "react-router";
+import { Link, Outlet, useMatch } from "react-router";
 
 import { AppSidebar } from "@/components/app-sidebar";
 import {
@@ -8,15 +8,21 @@ import {
   BreadcrumbItem,
   BreadcrumbList,
   BreadcrumbPage,
+  BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { projectsPath } from "@/lib/projects";
 import { cn } from "@/lib/utils";
 import { useRealtime } from "@/providers/realtime-context";
+import { useWorkspace } from "@/providers/workspace-context";
 
 export function AppLayout() {
   const { connection } = useRealtime();
+  const { activeWorkspace } = useWorkspace();
   const { menuItems, selectedKey } = useMenu();
+
+  const projectDetailRoute = useMatch("/projects/:workspaceId/:id");
 
   const currentPage = menuItems.find((item) => item.key === selectedKey);
 
@@ -32,11 +38,30 @@ export function AppLayout() {
 
           <Breadcrumb>
             <BreadcrumbList>
-              <BreadcrumbItem>
-                <BreadcrumbPage>
-                  {currentPage?.label ?? currentPage?.name ?? "Overview"}
-                </BreadcrumbPage>
-              </BreadcrumbItem>
+              {projectDetailRoute ? (
+                <>
+                  <BreadcrumbItem>
+                    <Link
+                      to={projectsPath(activeWorkspace?.id)}
+                      className="transition-colors hover:text-foreground"
+                    >
+                      Projects
+                    </Link>
+                  </BreadcrumbItem>
+
+                  <BreadcrumbSeparator />
+
+                  <BreadcrumbItem>
+                    <BreadcrumbPage>Details</BreadcrumbPage>
+                  </BreadcrumbItem>
+                </>
+              ) : (
+                <BreadcrumbItem>
+                  <BreadcrumbPage>
+                    {currentPage?.label ?? currentPage?.name ?? "Overview"}
+                  </BreadcrumbPage>
+                </BreadcrumbItem>
+              )}
             </BreadcrumbList>
           </Breadcrumb>
 

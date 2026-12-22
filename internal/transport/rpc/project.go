@@ -14,13 +14,25 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 )
 
-var errProjectConflict = &centrifuge.Error{
-	Code:    409,
-	Message: "project conflict",
-}
+var (
+	errProjectNotFound = &centrifuge.Error{
+		Code:    404,
+		Message: "project not found",
+	}
+
+	errProjectConflict = &centrifuge.Error{
+		Code:    409,
+		Message: "project conflict",
+	}
+)
 
 type listProjectsRequest struct {
 	WorkspaceID uuid.UUID `json:"workspaceId"`
+}
+
+type getProjectRequest struct {
+	WorkspaceID uuid.UUID `json:"workspaceId"`
+	ProjectID   uuid.UUID `json:"projectId"`
 }
 
 type createProjectRequest struct {
@@ -65,6 +77,42 @@ func (r *Router) listProjects(
 			Projects: result,
 		},
 	)
+}
+
+func (r *Router) getProject(
+	ctx context.Context,
+	userID string,
+	data []byte,
+) (centrifuge.RPCReply, error) {
+	actorID, err := uuid.Parse(userID)
+	if err != nil || actorID == uuid.Nil {
+		return centrifuge.RPCReply{},
+			centrifuge.ErrorUnauthorized
+	}
+
+	input, err := decodeRequest[getProjectRequest](data)
+	if err != nil {
+		return centrifuge.RPCReply{}, err
+	}
+
+	if input.WorkspaceID == uuid.Nil ||
+		input.ProjectID == uuid.Nil {
+		return centrifuge.RPCReply{},
+			centrifuge.ErrorBadRequest
+	}
+
+	result, err := r.projectService.Get(
+		ctx,
+		actorID,
+		input.WorkspaceID,
+		input.ProjectID,
+	)
+	if err != nil {
+		return centrifuge.RPCReply{},
+			mapProjectError(ctx, err)
+	}
+
+	return encodeProjectReply(ctx, result)
 }
 
 func (r *Router) createProject(
@@ -136,6 +184,9 @@ func mapProjectError(
 
 	case errors.Is(err, projects.ErrInvalidInput):
 		return centrifuge.ErrorBadRequest
+
+	case errors.Is(err, projects.ErrNotFound):
+		return errProjectNotFound
 
 	case errors.Is(err, projects.ErrConflict):
 		return errProjectConflict

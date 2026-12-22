@@ -33,6 +33,7 @@ func (r *Router) handleRPC(
 	case "system.ping",
 		"workspace.list",
 		"project.list",
+		"project.get",
 		"project.create":
 
 		method = event.Method
@@ -60,6 +61,9 @@ func (r *Router) handleRPC(
 
 		case errors.Is(err, centrifuge.ErrorMethodNotFound):
 			status = "method_not_found"
+
+		case errors.Is(err, errProjectNotFound):
+			status = "not_found"
 
 		case errors.Is(err, errProjectConflict):
 			status = "conflict"
@@ -111,6 +115,13 @@ func (r *Router) handleRPC(
 
 	case "project.list":
 		return r.listProjects(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "project.get":
+		return r.getProject(
 			ctx,
 			userID,
 			event.Data,

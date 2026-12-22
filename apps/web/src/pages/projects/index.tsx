@@ -1,13 +1,14 @@
 import { useGetIdentity } from "@refinedev/core";
 import { useQuery } from "@tanstack/react-query";
 import { State } from "centrifuge";
-import { FolderIcon, RefreshCwIcon } from "lucide-react";
+import { ArrowRightIcon, FolderIcon, RefreshCwIcon } from "lucide-react";
+import { Link } from "react-router";
 
 import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Identity } from "@/lib/auth";
-import { listProjects, projectQueryKey } from "@/lib/projects";
+import { listProjects, projectPath, projectQueryKey } from "@/lib/projects";
 import { useRealtime } from "@/providers/realtime-context";
 import { useWorkspace } from "@/providers/workspace-context";
 
@@ -134,29 +135,38 @@ export default function ProjectsPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {query.data.map((project) => (
-            <Card key={project.id} className="rounded-md">
-              <CardHeader>
-                <div className="flex items-start gap-3">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-md border bg-muted">
-                    <FolderIcon className="size-5" />
+            <Link
+              key={project.id}
+              to={projectPath(project.workspaceId, project.id)}
+              aria-label={`Open project ${project.name}`}
+              className="group block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Card className="h-full rounded-md transition-colors group-hover:border-foreground/30">
+                <CardHeader>
+                  <div className="flex items-start gap-3">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-md border bg-muted">
+                      <FolderIcon className="size-5" />
+                    </div>
+
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <CardTitle className="truncate">{project.name}</CardTitle>
+
+                      <CardDescription className="truncate">{project.slug}</CardDescription>
+                    </div>
+
+                    <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
                   </div>
+                </CardHeader>
 
-                  <div className="min-w-0 space-y-1">
-                    <CardTitle className="truncate">{project.name}</CardTitle>
-
-                    <CardDescription className="truncate">{project.slug}</CardDescription>
-                  </div>
-                </div>
-              </CardHeader>
-
-              {project.description && (
-                <CardContent>
-                  <p className="line-clamp-3 text-sm text-muted-foreground">
-                    {project.description}
-                  </p>
-                </CardContent>
-              )}
-            </Card>
+                {project.description && (
+                  <CardContent>
+                    <p className="line-clamp-3 text-sm text-muted-foreground">
+                      {project.description}
+                    </p>
+                  </CardContent>
+                )}
+              </Card>
+            </Link>
           ))}
         </div>
       )}
