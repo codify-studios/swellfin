@@ -1,0 +1,194 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+  schedule:
+    - cron: "17 6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  backend:
+    name: Backend
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    env:
+      GOTOOLCHAIN: local
+
+      SWELLFIN_POSTGRES_PORT: "55432"
+      SWELLFIN_POSTGRES_USER: swellfin
+      SWELLFIN_POSTGRES_PASSWORD: swellfin_ci_postgres
+      SWELLFIN_POSTGRES_DB: swellfin_test
+
+      SWELLFIN_DATABASE_URL: "postgres://swellfin:swellfin_ci_postgres@127.0.0.1:55432/swellfin_test?sslmode=disable&search_path=public"
+      SWELLFIN_TEST_DATABASE_URL: "postgres://swellfin:swellfin_ci_postgres@127.0.0.1:55432/swellfin_test?sslmode=disable&search_path=public"
+
+      SWELLFIN_VALKEY_PORT: "56379"
+      SWELLFIN_VALKEY_PASSWORD: swellfin_ci_valkey
+
+      SWELLFIN_VALKEY_URL: "redis://default:swellfin_ci_valkey@127.0.0.1:56379/0"
+      SWELLFIN_TEST_VALKEY_URL: "redis://default:swellfin_ci_valkey@127.0.0.1:56379/0"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Ensure base branch is available
+        run: |
+          if ! git show-ref --verify --quiet refs/heads/main; then
+            git branch main origin/main
+          fi
+
+      - name: Setup toolchain
+        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc
+        with:
+          auto-install: true
+
+      - name: Setup Atlas
+        uses: ariga/setup-atlas@28f0b75814c08b1a265b75713c120cfad46433ae
+        with:
+          version: "v1.4.0"
+
+      - name: Display toolchain versions
+        run: |
+          go version
+          moon --version
+          atlas version
+          docker compose version
+
+      - name: Download Go dependencies
+        run: go mod download
+
+      - name: Verify Go dependencies
+        run: go mod verify
+
+      - name: Check Go formatting
+        run: |
+          unformatted="$(git ls-files -z -- '*.go' | xargs -0 -r gofmt -l)"
+
+          if [[ -n "$unformatted" ]]; then
+            printf 'Unformatted Go files:\n%s\n' "$unformatted"
+            exit 1
+          fi
+
+      - name: Lint backend
+        run: moon run backend:lint
+
+      - name: Start infrastructure
+        run: |
+          docker compose \
+            -f deploy/compose/compose.dev.yml \
+            up -d --wait --wait-timeout 120
+
+      - name: Apply database migrations
+        run: atlas migrate apply --env local
+
+      - name: Check database migration status
+        run: atlas migrate status --env local
+
+      - name: Run Go unit and integration tests
+        run: go test -count=1 -v ./...
+
+      - name: Build backend
+        run: moon run backend:build
+
+      - name: Check Go module files
+        run: git diff --exit-code -- go.mod go.sum
+
+      - name: Infrastructure logs
+        if: failure()
+        run: |
+          docker compose \
+            -f deploy/compose/compose.dev.yml \
+            logs --no-color
+
+      - name: Stop infrastructure
+        if: always()
+        run: |
+          docker compose \
+            -f deploy/compose/compose.dev.yml \
+            down --volumes --remove-orphans
+
+  web:
+    name: Web
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup toolchain
+        uses: moonrepo/setup-toolchain@v0
+        with:
+          auto-install: true
+
+      - name: Display toolchain versions
+        run: |
+          node --version
+          pnpm --version
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check formatting
+        run: pnpm --dir apps/web format:check
+
+      - name: Lint web application
+        run: pnpm --dir apps/web lint:ci
+
+      - name: Build web application
+        run: pnpm --dir apps/web build
+
+  dependencies:
+    name: Dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup toolchain
+        id: toolchain
+        uses: moonrepo/setup-toolchain@v0
+        with:
+          auto-install: true
+
+      - name: Check Go vulnerabilities
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+      - name: Check web vulnerabilities
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: pnpm audit --audit-level high
