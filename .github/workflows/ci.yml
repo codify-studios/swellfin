@@ -63,12 +63,14 @@ jobs:
           fi
 
       - name: Setup toolchain
-        uses: moonrepo/setup-toolchain@v0
+        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc
         with:
           auto-install: true
 
       - name: Setup Atlas
-        uses: ariga/setup-atlas@v0
+        uses: ariga/setup-atlas@28f0b75814c08b1a265b75713c120cfad46433ae
+        with:
+          version: "v1.4.0"
 
       - name: Display toolchain versions
         run: |
