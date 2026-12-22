@@ -34,7 +34,8 @@ func (r *Router) handleRPC(
 		"workspace.list",
 		"project.list",
 		"project.get",
-		"project.create":
+		"project.create",
+		"project.update":
 
 		method = event.Method
 	}
@@ -129,6 +130,13 @@ func (r *Router) handleRPC(
 
 	case "project.create":
 		return r.createProject(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "project.update":
+		return r.updateProject(
 			ctx,
 			userID,
 			event.Data,

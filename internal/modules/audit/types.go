@@ -10,6 +10,7 @@ type Action string
 
 const (
 	ActionProjectCreated Action = "project.created"
+	ActionProjectUpdated Action = "project.updated"
 	ActionAuthLogin      Action = "auth.login"
 	ActionAuthLogout     Action = "auth.logout"
 	ActionSetupCompleted Action = "setup.completed"

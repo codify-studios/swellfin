@@ -5,6 +5,7 @@ import { ArrowLeftIcon, FolderIcon, RefreshCwIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router";
 
+import { EditProjectDialog } from "@/components/projects/edit-project-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -73,6 +74,7 @@ function ProjectDetailMessage({ message, error = false }: { message: string; err
     </Card>
   );
 }
+
 function ProjectDetailsSkeleton() {
   return (
     <div className="space-y-6">
@@ -197,6 +199,9 @@ export default function ProjectDetailsPage() {
 
   const workspace = workspaces.find((item) => item.id === workspaceId);
 
+  const canEdit =
+    workspace?.role === "owner" || workspace?.role === "admin" || workspace?.role === "member";
+
   const enabled =
     connected && status === "ready" && validRoute && Boolean(userId) && Boolean(workspace);
 
@@ -251,7 +256,7 @@ export default function ProjectDetailsPage() {
 
   return (
     <section className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <Link
           to={projectsPath(workspace?.id)}
           className="inline-flex items-center gap-2 rounded-sm text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
@@ -260,18 +265,29 @@ export default function ProjectDetailsPage() {
           Back to projects
         </Link>
 
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!enabled || query.isFetching}
-          onClick={() => {
-            void query.refetch();
-          }}
-          className="rounded-md"
-        >
-          <RefreshCwIcon className={cn("size-4", query.isFetching && "animate-spin")} />
-          Refresh
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {enabled && userId && canEdit && query.data && !query.isError && (
+            <EditProjectDialog
+              key={`${userId}:${workspaceId}:${projectId}`}
+              userId={userId}
+              project={query.data}
+              refreshing={query.isFetching}
+            />
+          )}
+
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!enabled || query.isFetching}
+            onClick={() => {
+              void query.refetch();
+            }}
+            className="rounded-md"
+          >
+            <RefreshCwIcon className={cn("size-4", query.isFetching && "animate-spin")} />
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {content}

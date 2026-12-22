@@ -13,6 +13,7 @@ type WorkspaceEventType string
 
 const (
 	EventProjectCreated WorkspaceEventType = "project.created"
+	EventProjectUpdated WorkspaceEventType = "project.updated"
 )
 
 var ErrUnsupportedWorkspaceEvent = errors.New(
@@ -42,7 +43,7 @@ func (p *Publisher) PublishWorkspaceEvent(
 	}
 
 	switch eventType {
-	case EventProjectCreated:
+	case EventProjectCreated, EventProjectUpdated:
 
 	default:
 		return ErrUnsupportedWorkspaceEvent

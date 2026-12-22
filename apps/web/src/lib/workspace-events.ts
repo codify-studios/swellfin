@@ -1,4 +1,4 @@
-export type WorkspaceEventType = "project.created";
+export type WorkspaceEventType = "project.created" | "project.updated";
 
 export type WorkspaceEvent = {
   type: WorkspaceEventType;
@@ -13,6 +13,6 @@ export function isWorkspaceEvent(value: unknown): value is WorkspaceEvent {
     typeof value === "object" &&
     value !== null &&
     "type" in value &&
-    value.type === "project.created"
+    (value.type === "project.created" || value.type === "project.updated")
   );
 }

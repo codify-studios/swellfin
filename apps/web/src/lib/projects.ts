@@ -17,6 +17,10 @@ export type CreateProjectInput = {
   description: string;
 };
 
+export type UpdateProjectInput = CreateProjectInput & {
+  projectId: string;
+};
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -118,6 +122,21 @@ export async function createProject(
   const data: unknown = response.data;
 
   if (!isProject(data) || data.workspaceId !== input.workspaceId) {
+    throw new Error("Invalid project response.");
+  }
+
+  return data;
+}
+
+export async function updateProject(
+  client: Centrifuge,
+  input: UpdateProjectInput,
+): Promise<Project> {
+  const response = await client.rpc("project.update", input);
+
+  const data: unknown = response.data;
+
+  if (!isProject(data) || data.workspaceId !== input.workspaceId || data.id !== input.projectId) {
     throw new Error("Invalid project response.");
   }
 
