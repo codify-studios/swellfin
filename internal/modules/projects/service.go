@@ -20,6 +20,7 @@ import (
 var (
 	ErrInvalidInput = errors.New("invalid project input")
 	ErrConflict     = errors.New("project conflict")
+	ErrNotFound     = errors.New("project not found")
 )
 
 type Service struct {
@@ -74,6 +75,51 @@ func (s *Service) List(
 	}
 
 	return result, nil
+}
+
+func (s *Service) Get(
+	ctx context.Context,
+	userID uuid.UUID,
+	workspaceID uuid.UUID,
+	projectID uuid.UUID,
+) (Summary, error) {
+	if workspaceID == uuid.Nil || projectID == uuid.Nil {
+		return Summary{}, ErrInvalidInput
+	}
+
+	err := s.workspaces.RequireRole(
+		ctx,
+		userID,
+		workspaceID,
+		workspacemembership.RoleOwner,
+		workspacemembership.RoleAdmin,
+		workspacemembership.RoleMember,
+		workspacemembership.RoleViewer,
+	)
+	if err != nil {
+		return Summary{}, err
+	}
+
+	record, err := s.client.Project.
+		Query().
+		Where(
+			project.IDEQ(projectID),
+			project.WorkspaceIDEQ(workspaceID),
+		).
+		Only(ctx)
+
+	if ent.IsNotFound(err) {
+		return Summary{}, ErrNotFound
+	}
+
+	if err != nil {
+		return Summary{}, fmt.Errorf(
+			"query project: %w",
+			err,
+		)
+	}
+
+	return toSummary(record), nil
 }
 
 func (s *Service) Create(

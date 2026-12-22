@@ -2,9 +2,11 @@ import { useGetIdentity } from "@refinedev/core";
 import { useQuery } from "@tanstack/react-query";
 import { State } from "centrifuge";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useMatch, useNavigate, useSearchParams } from "react-router";
 
 import { useWorkspaceEvents } from "@/hooks/use-workspace-events";
 import type { Identity } from "@/lib/auth";
+import { projectsPath } from "@/lib/projects";
 import { listWorkspaces, type Workspace } from "@/lib/workspaces";
 import { useRealtime } from "@/providers/realtime-context";
 import { WorkspaceContext, type WorkspaceStatus } from "@/providers/workspace-context";
@@ -22,6 +24,22 @@ const EMPTY_WORKSPACES: Workspace[] = [];
 
 export function WorkspaceProvider({ children }: WorkspaceProviderProps) {
   const { client, connection } = useRealtime();
+
+  const navigate = useNavigate();
+
+  const detailRoute = useMatch("/projects/:workspaceId/:id");
+  const listRoute = useMatch("/projects");
+
+  const [searchParams] = useSearchParams();
+
+  const isProjectDetail = detailRoute !== null;
+  const isProjectList = listRoute !== null;
+
+  const detailWorkspaceId = detailRoute?.params.workspaceId?.toLowerCase();
+
+  const routeWorkspaceId =
+    detailWorkspaceId ??
+    (isProjectList ? searchParams.get("workspaceId")?.toLowerCase() : undefined);
 
   const { data: identity, isError: identityError } = useGetIdentity<Identity>();
 
@@ -52,8 +70,13 @@ export function WorkspaceProvider({ children }: WorkspaceProviderProps) {
 
   const selectedId = selection && selection.userId === userId ? selection.workspaceId : undefined;
 
-  const activeWorkspace =
-    workspaces.find((workspace) => workspace.id === selectedId) ?? workspaces[0] ?? null;
+  const routeWorkspace = workspaces.find((workspace) => workspace.id === routeWorkspaceId);
+
+  const selectedWorkspace = workspaces.find((workspace) => workspace.id === selectedId);
+
+  const activeWorkspace = isProjectDetail
+    ? (routeWorkspace ?? null)
+    : (routeWorkspace ?? selectedWorkspace ?? workspaces[0] ?? null);
 
   useWorkspaceEvents({
     client,
@@ -72,8 +95,12 @@ export function WorkspaceProvider({ children }: WorkspaceProviderProps) {
         userId,
         workspaceId,
       });
+
+      if (isProjectList || (isProjectDetail && detailWorkspaceId !== workspaceId)) {
+        void navigate(projectsPath(workspaceId));
+      }
     },
-    [userId, workspaces],
+    [userId, workspaces, isProjectList, isProjectDetail, detailWorkspaceId, navigate],
   );
 
   const value = useMemo(

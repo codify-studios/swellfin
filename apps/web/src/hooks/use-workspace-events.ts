@@ -45,7 +45,6 @@ export function useWorkspaceEvents({
 
       void queryClient.invalidateQueries({
         queryKey: projectQueryKey(userId, workspaceId),
-        exact: true,
       });
     };
 
