@@ -78,6 +78,7 @@ export function useWorkspaceEvents({
         case "project.updated":
         case "project.archived":
         case "project.restored":
+        case "project.deleted":
           invalidateProjects();
           break;
       }

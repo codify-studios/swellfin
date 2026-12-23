@@ -2,7 +2,8 @@ export type WorkspaceEventType =
   | "project.created"
   | "project.updated"
   | "project.archived"
-  | "project.restored";
+  | "project.restored"
+  | "project.deleted";
 
 export type WorkspaceEvent = {
   type: WorkspaceEventType;
@@ -20,6 +21,7 @@ export function isWorkspaceEvent(value: unknown): value is WorkspaceEvent {
     (value.type === "project.created" ||
       value.type === "project.updated" ||
       value.type === "project.archived" ||
-      value.type === "project.restored")
+      value.type === "project.restored" ||
+      value.type === "project.deleted")
   );
 }

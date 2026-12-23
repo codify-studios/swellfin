@@ -13,6 +13,7 @@ const (
 	ActionProjectUpdated  Action = "project.updated"
 	ActionProjectArchived Action = "project.archived"
 	ActionProjectRestored Action = "project.restored"
+	ActionProjectDeleted  Action = "project.deleted"
 	ActionAuthLogin       Action = "auth.login"
 	ActionAuthLogout      Action = "auth.logout"
 	ActionSetupCompleted  Action = "setup.completed"

@@ -25,6 +25,10 @@ type UpdateInput struct {
 	Description string `json:"description"`
 }
 
+type DeleteInput struct {
+	ConfirmationSlug string `json:"confirmationSlug"`
+}
+
 type UpdateResult struct {
 	Project Summary
 	Changed bool
@@ -33,6 +37,11 @@ type UpdateResult struct {
 type LifecycleResult struct {
 	Project Summary
 	Changed bool
+}
+
+type DeleteResult struct {
+	WorkspaceID string `json:"workspaceId"`
+	ProjectID   string `json:"projectId"`
 }
 
 type ListResponse struct {

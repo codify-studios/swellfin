@@ -54,6 +54,12 @@ type projectLifecycleRequest struct {
 	ProjectID   uuid.UUID `json:"projectId"`
 }
 
+type deleteProjectRequest struct {
+	WorkspaceID      uuid.UUID `json:"workspaceId"`
+	ProjectID        uuid.UUID `json:"projectId"`
+	ConfirmationSlug *string   `json:"confirmationSlug"`
+}
+
 func (r *Router) listProjects(
 	ctx context.Context,
 	userID string,
@@ -292,6 +298,53 @@ func (r *Router) setProjectArchived(
 		ctx,
 		result.Project,
 	)
+}
+
+func (r *Router) deleteProject(
+	ctx context.Context,
+	userID string,
+	data []byte,
+) (centrifuge.RPCReply, error) {
+	actorID, err := uuid.Parse(userID)
+	if err != nil || actorID == uuid.Nil {
+		return centrifuge.RPCReply{},
+			centrifuge.ErrorUnauthorized
+	}
+
+	input, err := decodeRequest[deleteProjectRequest](data)
+	if err != nil {
+		return centrifuge.RPCReply{}, err
+	}
+
+	if input.WorkspaceID == uuid.Nil ||
+		input.ProjectID == uuid.Nil ||
+		input.ConfirmationSlug == nil ||
+		*input.ConfirmationSlug == "" {
+		return centrifuge.RPCReply{},
+			centrifuge.ErrorBadRequest
+	}
+
+	result, err := r.projectService.Delete(
+		ctx,
+		actorID,
+		input.WorkspaceID,
+		input.ProjectID,
+		projects.DeleteInput{
+			ConfirmationSlug: *input.ConfirmationSlug,
+		},
+	)
+	if err != nil {
+		return centrifuge.RPCReply{},
+			mapProjectError(ctx, err)
+	}
+
+	r.publishProjectEvent(
+		ctx,
+		input.WorkspaceID,
+		realtime.EventProjectDeleted,
+	)
+
+	return encodeProjectReply(ctx, result)
 }
 
 func (r *Router) publishProjectEvent(
