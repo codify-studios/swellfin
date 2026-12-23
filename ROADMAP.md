@@ -59,7 +59,7 @@ Checkboxes describe the currently known implementation progress. GitHub Issues r
 - [x] [Implement project detail RPC and UI (#5)](https://github.com/codify-studios/swellfin/issues/5)
 - [x] [Implement project editing (#6)](https://github.com/codify-studios/swellfin/issues/6)
 - [x] [Implement project archival (#7)](https://github.com/codify-studios/swellfin/issues/7)
-- [x] Implement safe permanent project deletion. Tracking:  [#26](https://github.com/codify-studios/swellfin/issues/26) (open), [#29](https://github.com/codify-studios/swellfin/issues/29) (open).
+- [x] Implement safe permanent project deletion. Tracking:  [#26](https://github.com/codify-studios/swellfin/issues/26) (closed), [#29](https://github.com/codify-studios/swellfin/issues/29) (closed).
 
 **Outcome:** authorized users can inspect, update, archive, restore and permanently delete eligible projects through a consistent UI and RPC interface.
 
