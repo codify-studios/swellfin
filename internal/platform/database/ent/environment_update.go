@@ -11,8 +11,10 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
+	"github.com/google/uuid"
 )
 
 // EnvironmentUpdate is the builder for updating Environment entities.
@@ -25,6 +27,26 @@ type EnvironmentUpdate struct {
 // Where appends a list predicates to the EnvironmentUpdate builder.
 func (_u *EnvironmentUpdate) Where(ps ...predicate.Environment) *EnvironmentUpdate {
 	_u.mutation.Where(ps...)
+	return _u
+}
+
+// SetDeploymentTargetID sets the "deployment_target_id" field.
+func (_u *EnvironmentUpdate) SetDeploymentTargetID(v uuid.UUID) *EnvironmentUpdate {
+	_u.mutation.SetDeploymentTargetID(v)
+	return _u
+}
+
+// SetNillableDeploymentTargetID sets the "deployment_target_id" field if the given value is not nil.
+func (_u *EnvironmentUpdate) SetNillableDeploymentTargetID(v *uuid.UUID) *EnvironmentUpdate {
+	if v != nil {
+		_u.SetDeploymentTargetID(*v)
+	}
+	return _u
+}
+
+// ClearDeploymentTargetID clears the value of the "deployment_target_id" field.
+func (_u *EnvironmentUpdate) ClearDeploymentTargetID() *EnvironmentUpdate {
+	_u.mutation.ClearDeploymentTargetID()
 	return _u
 }
 
@@ -96,9 +118,20 @@ func (_u *EnvironmentUpdate) ClearArchivedAt() *EnvironmentUpdate {
 	return _u
 }
 
+// SetDeploymentTarget sets the "deployment_target" edge to the DeploymentTarget entity.
+func (_u *EnvironmentUpdate) SetDeploymentTarget(v *DeploymentTarget) *EnvironmentUpdate {
+	return _u.SetDeploymentTargetID(v.ID)
+}
+
 // Mutation returns the EnvironmentMutation object of the builder.
 func (_u *EnvironmentUpdate) Mutation() *EnvironmentMutation {
 	return _u.mutation
+}
+
+// ClearDeploymentTarget clears the "deployment_target" edge to the DeploymentTarget entity.
+func (_u *EnvironmentUpdate) ClearDeploymentTarget() *EnvironmentUpdate {
+	_u.mutation.ClearDeploymentTarget()
+	return _u
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -190,6 +223,35 @@ func (_u *EnvironmentUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if _u.mutation.ArchivedAtCleared() {
 		_spec.ClearField(environment.FieldArchivedAt, field.TypeTime)
 	}
+	if _u.mutation.DeploymentTargetCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   environment.DeploymentTargetTable,
+			Columns: []string{environment.DeploymentTargetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(deploymenttarget.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DeploymentTargetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   environment.DeploymentTargetTable,
+			Columns: []string{environment.DeploymentTargetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(deploymenttarget.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{environment.Label}
@@ -208,6 +270,26 @@ type EnvironmentUpdateOne struct {
 	fields   []string
 	hooks    []Hook
 	mutation *EnvironmentMutation
+}
+
+// SetDeploymentTargetID sets the "deployment_target_id" field.
+func (_u *EnvironmentUpdateOne) SetDeploymentTargetID(v uuid.UUID) *EnvironmentUpdateOne {
+	_u.mutation.SetDeploymentTargetID(v)
+	return _u
+}
+
+// SetNillableDeploymentTargetID sets the "deployment_target_id" field if the given value is not nil.
+func (_u *EnvironmentUpdateOne) SetNillableDeploymentTargetID(v *uuid.UUID) *EnvironmentUpdateOne {
+	if v != nil {
+		_u.SetDeploymentTargetID(*v)
+	}
+	return _u
+}
+
+// ClearDeploymentTargetID clears the value of the "deployment_target_id" field.
+func (_u *EnvironmentUpdateOne) ClearDeploymentTargetID() *EnvironmentUpdateOne {
+	_u.mutation.ClearDeploymentTargetID()
+	return _u
 }
 
 // SetName sets the "name" field.
@@ -278,9 +360,20 @@ func (_u *EnvironmentUpdateOne) ClearArchivedAt() *EnvironmentUpdateOne {
 	return _u
 }
 
+// SetDeploymentTarget sets the "deployment_target" edge to the DeploymentTarget entity.
+func (_u *EnvironmentUpdateOne) SetDeploymentTarget(v *DeploymentTarget) *EnvironmentUpdateOne {
+	return _u.SetDeploymentTargetID(v.ID)
+}
+
 // Mutation returns the EnvironmentMutation object of the builder.
 func (_u *EnvironmentUpdateOne) Mutation() *EnvironmentMutation {
 	return _u.mutation
+}
+
+// ClearDeploymentTarget clears the "deployment_target" edge to the DeploymentTarget entity.
+func (_u *EnvironmentUpdateOne) ClearDeploymentTarget() *EnvironmentUpdateOne {
+	_u.mutation.ClearDeploymentTarget()
+	return _u
 }
 
 // Where appends a list predicates to the EnvironmentUpdate builder.
@@ -401,6 +494,35 @@ func (_u *EnvironmentUpdateOne) sqlSave(ctx context.Context) (_node *Environment
 	}
 	if _u.mutation.ArchivedAtCleared() {
 		_spec.ClearField(environment.FieldArchivedAt, field.TypeTime)
+	}
+	if _u.mutation.DeploymentTargetCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   environment.DeploymentTargetTable,
+			Columns: []string{environment.DeploymentTargetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(deploymenttarget.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DeploymentTargetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   environment.DeploymentTargetTable,
+			Columns: []string{environment.DeploymentTargetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(deploymenttarget.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_node = &Environment{config: _u.config}
 	_spec.Assign = _node.assignValues

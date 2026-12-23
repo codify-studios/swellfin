@@ -23,6 +23,10 @@ func (Environment) Fields() []ent.Field {
 		field.UUID("project_id", uuid.UUID{}).
 			Immutable(),
 
+		field.UUID("deployment_target_id", uuid.UUID{}).
+			Optional().
+			Nillable(),
+
 		field.String("name").
 			NotEmpty().
 			MaxLen(120),
@@ -57,6 +61,11 @@ func (Environment) Edges() []ent.Edge {
 			Unique().
 			Required().
 			Immutable(),
+
+		edge.From("deployment_target", DeploymentTarget.Type).
+			Ref("environments").
+			Field("deployment_target_id").
+			Unique(),
 	}
 }
 
@@ -64,5 +73,7 @@ func (Environment) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("project_id", "slug").
 			Unique(),
+
+		index.Fields("deployment_target_id"),
 	}
 }

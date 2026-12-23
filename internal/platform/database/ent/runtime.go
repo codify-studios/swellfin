@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/schema"
@@ -65,10 +66,68 @@ func init() {
 	auditeventDescID := auditeventFields[0].Descriptor()
 	// auditevent.DefaultID holds the default value on creation for the id field.
 	auditevent.DefaultID = auditeventDescID.Default.(func() uuid.UUID)
+	deploymenttargetFields := schema.DeploymentTarget{}.Fields()
+	_ = deploymenttargetFields
+	// deploymenttargetDescName is the schema descriptor for name field.
+	deploymenttargetDescName := deploymenttargetFields[2].Descriptor()
+	// deploymenttarget.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	deploymenttarget.NameValidator = func() func(string) error {
+		validators := deploymenttargetDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// deploymenttargetDescSlug is the schema descriptor for slug field.
+	deploymenttargetDescSlug := deploymenttargetFields[3].Descriptor()
+	// deploymenttarget.SlugValidator is a validator for the "slug" field. It is called by the builders before save.
+	deploymenttarget.SlugValidator = func() func(string) error {
+		validators := deploymenttargetDescSlug.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(slug string) error {
+			for _, fn := range fns {
+				if err := fn(slug); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// deploymenttargetDescDescription is the schema descriptor for description field.
+	deploymenttargetDescDescription := deploymenttargetFields[4].Descriptor()
+	// deploymenttarget.DefaultDescription holds the default value on creation for the description field.
+	deploymenttarget.DefaultDescription = deploymenttargetDescDescription.Default.(string)
+	// deploymenttarget.DescriptionValidator is a validator for the "description" field. It is called by the builders before save.
+	deploymenttarget.DescriptionValidator = deploymenttargetDescDescription.Validators[0].(func(string) error)
+	// deploymenttargetDescCreatedAt is the schema descriptor for created_at field.
+	deploymenttargetDescCreatedAt := deploymenttargetFields[6].Descriptor()
+	// deploymenttarget.DefaultCreatedAt holds the default value on creation for the created_at field.
+	deploymenttarget.DefaultCreatedAt = deploymenttargetDescCreatedAt.Default.(func() time.Time)
+	// deploymenttargetDescUpdatedAt is the schema descriptor for updated_at field.
+	deploymenttargetDescUpdatedAt := deploymenttargetFields[7].Descriptor()
+	// deploymenttarget.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	deploymenttarget.DefaultUpdatedAt = deploymenttargetDescUpdatedAt.Default.(func() time.Time)
+	// deploymenttarget.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	deploymenttarget.UpdateDefaultUpdatedAt = deploymenttargetDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// deploymenttargetDescID is the schema descriptor for id field.
+	deploymenttargetDescID := deploymenttargetFields[0].Descriptor()
+	// deploymenttarget.DefaultID holds the default value on creation for the id field.
+	deploymenttarget.DefaultID = deploymenttargetDescID.Default.(func() uuid.UUID)
 	environmentFields := schema.Environment{}.Fields()
 	_ = environmentFields
 	// environmentDescName is the schema descriptor for name field.
-	environmentDescName := environmentFields[2].Descriptor()
+	environmentDescName := environmentFields[3].Descriptor()
 	// environment.NameValidator is a validator for the "name" field. It is called by the builders before save.
 	environment.NameValidator = func() func(string) error {
 		validators := environmentDescName.Validators
@@ -86,7 +145,7 @@ func init() {
 		}
 	}()
 	// environmentDescSlug is the schema descriptor for slug field.
-	environmentDescSlug := environmentFields[3].Descriptor()
+	environmentDescSlug := environmentFields[4].Descriptor()
 	// environment.SlugValidator is a validator for the "slug" field. It is called by the builders before save.
 	environment.SlugValidator = func() func(string) error {
 		validators := environmentDescSlug.Validators
@@ -104,17 +163,17 @@ func init() {
 		}
 	}()
 	// environmentDescDescription is the schema descriptor for description field.
-	environmentDescDescription := environmentFields[4].Descriptor()
+	environmentDescDescription := environmentFields[5].Descriptor()
 	// environment.DefaultDescription holds the default value on creation for the description field.
 	environment.DefaultDescription = environmentDescDescription.Default.(string)
 	// environment.DescriptionValidator is a validator for the "description" field. It is called by the builders before save.
 	environment.DescriptionValidator = environmentDescDescription.Validators[0].(func(string) error)
 	// environmentDescCreatedAt is the schema descriptor for created_at field.
-	environmentDescCreatedAt := environmentFields[5].Descriptor()
+	environmentDescCreatedAt := environmentFields[6].Descriptor()
 	// environment.DefaultCreatedAt holds the default value on creation for the created_at field.
 	environment.DefaultCreatedAt = environmentDescCreatedAt.Default.(func() time.Time)
 	// environmentDescUpdatedAt is the schema descriptor for updated_at field.
-	environmentDescUpdatedAt := environmentFields[6].Descriptor()
+	environmentDescUpdatedAt := environmentFields[7].Descriptor()
 	// environment.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	environment.DefaultUpdatedAt = environmentDescUpdatedAt.Default.(func() time.Time)
 	// environment.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.

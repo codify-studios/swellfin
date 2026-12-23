@@ -10,6 +10,7 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/google/uuid"
@@ -25,6 +26,20 @@ type EnvironmentCreate struct {
 // SetProjectID sets the "project_id" field.
 func (_c *EnvironmentCreate) SetProjectID(v uuid.UUID) *EnvironmentCreate {
 	_c.mutation.SetProjectID(v)
+	return _c
+}
+
+// SetDeploymentTargetID sets the "deployment_target_id" field.
+func (_c *EnvironmentCreate) SetDeploymentTargetID(v uuid.UUID) *EnvironmentCreate {
+	_c.mutation.SetDeploymentTargetID(v)
+	return _c
+}
+
+// SetNillableDeploymentTargetID sets the "deployment_target_id" field if the given value is not nil.
+func (_c *EnvironmentCreate) SetNillableDeploymentTargetID(v *uuid.UUID) *EnvironmentCreate {
+	if v != nil {
+		_c.SetDeploymentTargetID(*v)
+	}
 	return _c
 }
 
@@ -113,6 +128,11 @@ func (_c *EnvironmentCreate) SetNillableID(v *uuid.UUID) *EnvironmentCreate {
 // SetProject sets the "project" edge to the Project entity.
 func (_c *EnvironmentCreate) SetProject(v *Project) *EnvironmentCreate {
 	return _c.SetProjectID(v.ID)
+}
+
+// SetDeploymentTarget sets the "deployment_target" edge to the DeploymentTarget entity.
+func (_c *EnvironmentCreate) SetDeploymentTarget(v *DeploymentTarget) *EnvironmentCreate {
+	return _c.SetDeploymentTargetID(v.ID)
 }
 
 // Mutation returns the EnvironmentMutation object of the builder.
@@ -280,6 +300,23 @@ func (_c *EnvironmentCreate) createSpec() (*Environment, *sqlgraph.CreateSpec) {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		_node.ProjectID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.DeploymentTargetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   environment.DeploymentTargetTable,
+			Columns: []string{environment.DeploymentTargetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(deploymenttarget.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.DeploymentTargetID = &nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

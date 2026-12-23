@@ -457,15 +457,23 @@ func toSummary(
 	workspaceID uuid.UUID,
 	record *ent.Environment,
 ) Summary {
+	var targetID *string
+
+	if record.DeploymentTargetID != nil {
+		id := record.DeploymentTargetID.String()
+		targetID = &id
+	}
+
 	return Summary{
-		ID:          record.ID.String(),
-		WorkspaceID: workspaceID.String(),
-		ProjectID:   record.ProjectID.String(),
-		Name:        record.Name,
-		Slug:        record.Slug,
-		Description: record.Description,
-		CreatedAt:   record.CreatedAt,
-		UpdatedAt:   record.UpdatedAt,
-		ArchivedAt:  record.ArchivedAt,
+		ID:                 record.ID.String(),
+		WorkspaceID:        workspaceID.String(),
+		ProjectID:          record.ProjectID.String(),
+		DeploymentTargetID: targetID,
+		Name:               record.Name,
+		Slug:               record.Slug,
+		Description:        record.Description,
+		CreatedAt:          record.CreatedAt,
+		UpdatedAt:          record.UpdatedAt,
+		ArchivedAt:         record.ArchivedAt,
 	}
 }

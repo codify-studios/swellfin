@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
@@ -21,12 +22,13 @@ import (
 // EnvironmentQuery is the builder for querying Environment entities.
 type EnvironmentQuery struct {
 	config
-	ctx         *QueryContext
-	order       []environment.OrderOption
-	inters      []Interceptor
-	predicates  []predicate.Environment
-	withProject *ProjectQuery
-	modifiers   []func(*sql.Selector)
+	ctx                  *QueryContext
+	order                []environment.OrderOption
+	inters               []Interceptor
+	predicates           []predicate.Environment
+	withProject          *ProjectQuery
+	withDeploymentTarget *DeploymentTargetQuery
+	modifiers            []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -78,6 +80,28 @@ func (_q *EnvironmentQuery) QueryProject() *ProjectQuery {
 			sqlgraph.From(environment.Table, environment.FieldID, selector),
 			sqlgraph.To(project.Table, project.FieldID),
 			sqlgraph.Edge(sqlgraph.M2O, true, environment.ProjectTable, environment.ProjectColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryDeploymentTarget chains the current query on the "deployment_target" edge.
+func (_q *EnvironmentQuery) QueryDeploymentTarget() *DeploymentTargetQuery {
+	query := (&DeploymentTargetClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(environment.Table, environment.FieldID, selector),
+			sqlgraph.To(deploymenttarget.Table, deploymenttarget.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, environment.DeploymentTargetTable, environment.DeploymentTargetColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -272,12 +296,13 @@ func (_q *EnvironmentQuery) Clone() *EnvironmentQuery {
 		return nil
 	}
 	return &EnvironmentQuery{
-		config:      _q.config,
-		ctx:         _q.ctx.Clone(),
-		order:       append([]environment.OrderOption{}, _q.order...),
-		inters:      append([]Interceptor{}, _q.inters...),
-		predicates:  append([]predicate.Environment{}, _q.predicates...),
-		withProject: _q.withProject.Clone(),
+		config:               _q.config,
+		ctx:                  _q.ctx.Clone(),
+		order:                append([]environment.OrderOption{}, _q.order...),
+		inters:               append([]Interceptor{}, _q.inters...),
+		predicates:           append([]predicate.Environment{}, _q.predicates...),
+		withProject:          _q.withProject.Clone(),
+		withDeploymentTarget: _q.withDeploymentTarget.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -292,6 +317,17 @@ func (_q *EnvironmentQuery) WithProject(opts ...func(*ProjectQuery)) *Environmen
 		opt(query)
 	}
 	_q.withProject = query
+	return _q
+}
+
+// WithDeploymentTarget tells the query-builder to eager-load the nodes that are connected to
+// the "deployment_target" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *EnvironmentQuery) WithDeploymentTarget(opts ...func(*DeploymentTargetQuery)) *EnvironmentQuery {
+	query := (&DeploymentTargetClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withDeploymentTarget = query
 	return _q
 }
 
@@ -373,8 +409,9 @@ func (_q *EnvironmentQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*
 	var (
 		nodes       = []*Environment{}
 		_spec       = _q.querySpec()
-		loadedTypes = [1]bool{
+		loadedTypes = [2]bool{
 			_q.withProject != nil,
+			_q.withDeploymentTarget != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -404,6 +441,12 @@ func (_q *EnvironmentQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*
 			return nil, err
 		}
 	}
+	if query := _q.withDeploymentTarget; query != nil {
+		if err := _q.loadDeploymentTarget(ctx, query, nodes, nil,
+			func(n *Environment, e *DeploymentTarget) { n.Edges.DeploymentTarget = e }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
 }
 
@@ -429,6 +472,38 @@ func (_q *EnvironmentQuery) loadProject(ctx context.Context, query *ProjectQuery
 		nodes, ok := nodeids[n.ID]
 		if !ok {
 			return fmt.Errorf(`unexpected foreign-key "project_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *EnvironmentQuery) loadDeploymentTarget(ctx context.Context, query *DeploymentTargetQuery, nodes []*Environment, init func(*Environment), assign func(*Environment, *DeploymentTarget)) error {
+	ids := make([]uuid.UUID, 0, len(nodes))
+	nodeids := make(map[uuid.UUID][]*Environment)
+	for i := range nodes {
+		if nodes[i].DeploymentTargetID == nil {
+			continue
+		}
+		fk := *nodes[i].DeploymentTargetID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(deploymenttarget.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "deployment_target_id" returned %v`, n.ID)
 		}
 		for i := range nodes {
 			assign(nodes[i], n)
@@ -467,6 +542,9 @@ func (_q *EnvironmentQuery) querySpec() *sqlgraph.QuerySpec {
 		}
 		if _q.withProject != nil {
 			_spec.Node.AddColumnOnce(environment.FieldProjectID)
+		}
+		if _q.withDeploymentTarget != nil {
+			_spec.Node.AddColumnOnce(environment.FieldDeploymentTargetID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

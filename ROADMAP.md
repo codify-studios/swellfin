@@ -12,8 +12,9 @@ swellfin is an open-source, self-hostable application delivery and operations pl
 - HTTP authentication, session management and workspace memberships with role-based access control.
 - Project creation, listing, details, editing, archival, restoration and safe permanent deletion.
 - Project-scoped environment management, including the environment lifecycle.
+- Workspace-owned Docker Engine and Podman target metadata, lifecycle and explicit environment bindings.
 - Centrifuge RPC and workspace events over WebSocket, including distributed event delivery and authorization refresh.
-- Structured logging, server-generated request IDs and transactional audit events for project and environment mutations.
+- Structured logging, server-generated request IDs and transactional audit events for project, environment and target mutations, including environment-to-target assignments.
 - Authentication and initial setup audit logging.
 - React, Refine and shadcn-based web application with light, dark and system themes.
 - GitHub Actions CI, dependency monitoring, vulnerability checks and Go unit and integration tests.
@@ -70,10 +71,11 @@ Checkboxes describe the currently known implementation progress. GitHub Issues r
 **Goal:** define where applications run, how targets are connected and which operations they support.
 
 - [x] [Add environment management (#8)](https://github.com/codify-studios/swellfin/issues/8)
-- [ ] [Implement initial deployment target type (#9)](https://github.com/codify-studios/swellfin/issues/9)
-  - Define a provider-independent, workspace-scoped target model and provider catalog.
-  - Support explicit environment-to-target bindings.
-  - Implement authorized target management, audit events and realtime updates.
+- [x] [Implement initial deployment target type (#9)](https://github.com/codify-studios/swellfin/issues/9)
+  - [x] Define a provider-independent, workspace-scoped target model and Docker/Podman provider catalog.
+  - [x] Support explicit environment-to-target bindings and protect referenced targets from archival.
+  - [x] Implement authorized target management, audit events, realtime updates and Go integration tests.
+  - Host credentials, agent connectivity and health/capability probes are tracked separately in #11, #35 and #36. See [Deployment Targets](docs/deployment-targets.md).
 - [ ] [Implement encrypted secret management (#11)](https://github.com/codify-studios/swellfin/issues/11)
   - Versioned envelope encryption, scoped credentials, key rotation and secret redaction.
   - Crypto agility and a post-quantum migration strategy, including hybrid TLS where supported.
@@ -173,12 +175,16 @@ All source modes follow the same digest-based OCI artifact contract. Users expli
   - Enforce workspace isolation, retention, redaction and bounded resource usage.
 - [ ] [Implement workspace audit log viewer (#16)](https://github.com/codify-studios/swellfin/issues/16)
   - Authorized, paginated and filtered audit history with request correlation and configurable retention.
+- [ ] [Polish frontend design system and release UX (#56)](https://github.com/codify-studios/swellfin/issues/56)
+  - Standardize dropdowns, selectors, forms, dialogs, tables and interaction states using the existing UI system.
+  - Verify responsive layouts, keyboard navigation, focus, contrast and light/dark/system themes after P0 functionality is implemented.
 - [ ] [Prepare initial public release (#17)](https://github.com/codify-studios/swellfin/issues/17)
   - Verify the complete Docker and Podman delivery workflow, including Compose and all P0 source modes.
   - Publish versioned, signed OCI release artifacts.
   - Document installation, upgrades, supported platforms, known limitations and the security trust model.
   - Verify backup, restore, encryption key recovery and operational failure handling.
   - Complete remaining administrative and membership auditing (#3).
+  - Complete the frontend design and usability review before publishing the initial release.
 
 **Outcome:** users have access to application logs, supported metrics and authorized audit history; operators have versioned images, installation instructions and tested recovery procedures.
 

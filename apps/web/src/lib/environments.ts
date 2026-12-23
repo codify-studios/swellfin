@@ -4,6 +4,7 @@ export type Environment = {
   id: string;
   workspaceId: string;
   projectId: string;
+  deploymentTargetId: string | null;
   name: string;
   slug: string;
   description: string;
@@ -31,6 +32,10 @@ export type EnvironmentLifecycleInput = EnvironmentScope & {
   environmentId: string;
 };
 
+export type BindEnvironmentTargetInput = EnvironmentLifecycleInput & {
+  targetId: string;
+};
+
 export type DeleteEnvironmentInput = EnvironmentLifecycleInput & {
   confirmationSlug: string;
 };
@@ -47,6 +52,7 @@ function isEnvironment(value: unknown): value is Environment {
     typeof value.id === "string" &&
     typeof value.workspaceId === "string" &&
     typeof value.projectId === "string" &&
+    (value.deploymentTargetId === null || typeof value.deploymentTargetId === "string") &&
     typeof value.name === "string" &&
     typeof value.slug === "string" &&
     typeof value.description === "string" &&
@@ -249,4 +255,43 @@ export async function deleteEnvironment(
     projectId: input.projectId,
     environmentId: input.environmentId,
   };
+}
+
+export async function bindEnvironmentTarget(
+  client: Centrifuge,
+  input: BindEnvironmentTargetInput,
+): Promise<Environment> {
+  const response = await client.rpc("environment.bindTarget", {
+    workspaceId: input.workspaceId,
+    projectId: input.projectId,
+    environmentId: input.environmentId,
+    targetId: input.targetId,
+  });
+
+  const result = parseEnvironment(response.data, input, input.environmentId, false);
+
+  if (result.deploymentTargetId !== input.targetId) {
+    throw new Error("Unexpected environment target assignment.");
+  }
+
+  return result;
+}
+
+export async function unbindEnvironmentTarget(
+  client: Centrifuge,
+  input: EnvironmentLifecycleInput,
+): Promise<Environment> {
+  const response = await client.rpc("environment.unbindTarget", {
+    workspaceId: input.workspaceId,
+    projectId: input.projectId,
+    environmentId: input.environmentId,
+  });
+
+  const result = parseEnvironment(response.data, input, input.environmentId, false);
+
+  if (result.deploymentTargetId !== null) {
+    throw new Error("Unexpected environment target assignment.");
+  }
+
+  return result;
 }

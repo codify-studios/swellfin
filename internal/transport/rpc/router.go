@@ -7,6 +7,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/auth"
 	"github.com/codify-studios/swellfin/internal/modules/environments"
 	"github.com/codify-studios/swellfin/internal/modules/projects"
+	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/realtime"
 )
@@ -24,6 +25,7 @@ type Router struct {
 	workspaceService   *workspaces.Service
 	projectService     *projects.Service
 	environmentService *environments.Service
+	targetService      *targets.Service
 	publisher          workspaceEventPublisher
 }
 
@@ -33,6 +35,7 @@ func NewRouter(
 	workspaceService *workspaces.Service,
 	projectService *projects.Service,
 	environmentService *environments.Service,
+	targetService *targets.Service,
 ) *Router {
 	return &Router{
 		authService:        authService,
@@ -40,5 +43,6 @@ func NewRouter(
 		workspaceService:   workspaceService,
 		projectService:     projectService,
 		environmentService: environmentService,
+		targetService:      targetService,
 	}
 }

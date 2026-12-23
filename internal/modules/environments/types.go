@@ -3,15 +3,16 @@ package environments
 import "time"
 
 type Summary struct {
-	ID          string     `json:"id"`
-	WorkspaceID string     `json:"workspaceId"`
-	ProjectID   string     `json:"projectId"`
-	Name        string     `json:"name"`
-	Slug        string     `json:"slug"`
-	Description string     `json:"description"`
-	CreatedAt   time.Time  `json:"createdAt"`
-	UpdatedAt   time.Time  `json:"updatedAt"`
-	ArchivedAt  *time.Time `json:"archivedAt"`
+	ID                 string     `json:"id"`
+	WorkspaceID        string     `json:"workspaceId"`
+	ProjectID          string     `json:"projectId"`
+	DeploymentTargetID *string    `json:"deploymentTargetId"`
+	Name               string     `json:"name"`
+	Slug               string     `json:"slug"`
+	Description        string     `json:"description"`
+	CreatedAt          time.Time  `json:"createdAt"`
+	UpdatedAt          time.Time  `json:"updatedAt"`
+	ArchivedAt         *time.Time `json:"archivedAt"`
 }
 
 type CreateInput struct {
@@ -36,6 +37,11 @@ type UpdateResult struct {
 }
 
 type LifecycleResult struct {
+	Environment Summary
+	Changed     bool
+}
+
+type BindingResult struct {
 	Environment Summary
 	Changed     bool
 }

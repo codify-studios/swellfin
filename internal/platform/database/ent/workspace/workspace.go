@@ -27,6 +27,8 @@ const (
 	EdgeMemberships = "memberships"
 	// EdgeProjects holds the string denoting the projects edge name in mutations.
 	EdgeProjects = "projects"
+	// EdgeDeploymentTargets holds the string denoting the deployment_targets edge name in mutations.
+	EdgeDeploymentTargets = "deployment_targets"
 	// Table holds the table name of the workspace in the database.
 	Table = "workspaces"
 	// MembershipsTable is the table that holds the memberships relation/edge.
@@ -43,6 +45,13 @@ const (
 	ProjectsInverseTable = "projects"
 	// ProjectsColumn is the table column denoting the projects relation/edge.
 	ProjectsColumn = "workspace_id"
+	// DeploymentTargetsTable is the table that holds the deployment_targets relation/edge.
+	DeploymentTargetsTable = "deployment_targets"
+	// DeploymentTargetsInverseTable is the table name for the DeploymentTarget entity.
+	// It exists in this package in order to avoid circular dependency with the "deploymenttarget" package.
+	DeploymentTargetsInverseTable = "deployment_targets"
+	// DeploymentTargetsColumn is the table column denoting the deployment_targets relation/edge.
+	DeploymentTargetsColumn = "workspace_id"
 )
 
 // Columns holds all SQL columns for workspace fields.
@@ -134,6 +143,20 @@ func ByProjects(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newProjectsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByDeploymentTargetsCount orders the results by deployment_targets count.
+func ByDeploymentTargetsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newDeploymentTargetsStep(), opts...)
+	}
+}
+
+// ByDeploymentTargets orders the results by deployment_targets terms.
+func ByDeploymentTargets(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newDeploymentTargetsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newMembershipsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -146,5 +169,12 @@ func newProjectsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ProjectsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, ProjectsTable, ProjectsColumn),
+	)
+}
+func newDeploymentTargetsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(DeploymentTargetsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, DeploymentTargetsTable, DeploymentTargetsColumn),
 	)
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/auth"
 	"github.com/codify-studios/swellfin/internal/modules/environments"
 	"github.com/codify-studios/swellfin/internal/modules/projects"
+	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
@@ -120,6 +121,7 @@ func TestProjectRPC(t *testing.T) {
 		workspaceService,
 		projectService,
 		environments.NewService(client, workspaceService),
+		targets.NewService(client, workspaceService),
 	)
 
 	ownerCtx := createRPCSession(

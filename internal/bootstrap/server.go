@@ -13,6 +13,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/auth"
 	"github.com/codify-studios/swellfin/internal/modules/environments"
 	"github.com/codify-studios/swellfin/internal/modules/projects"
+	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/cache"
 	"github.com/codify-studios/swellfin/internal/platform/database"
@@ -99,6 +100,14 @@ func RunServer(ctx context.Context, cfg config.Config) error {
 
 	slog.Info("environment service initialized")
 
+	// Deployment targets
+	targetService := targets.NewService(
+		store.Client,
+		workspaceService,
+	)
+
+	slog.Info("deployment target service initialized")
+
 	// RPC Router
 	rpcRouter := rpc.NewRouter(
 		authService,
@@ -106,6 +115,7 @@ func RunServer(ctx context.Context, cfg config.Config) error {
 		workspaceService,
 		projectService,
 		environmentService,
+		targetService,
 	)
 
 	// Centrifuge

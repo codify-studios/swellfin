@@ -9,10 +9,10 @@ Every environment belongs to exactly one project. Its workspace is
 derived from that project. Environment names and slugs are chosen by
 the user; new projects do not automatically receive environments.
 
-The current implementation manages metadata and lifecycle state.
-It does not provision infrastructure, isolate running workloads,
-configure deployment targets, store secrets or perform builds and
-deployments.
+The current implementation manages metadata, lifecycle state and optional
+assignment to a workspace deployment target. It does not provision
+infrastructure, isolate running workloads, connect to runtime hosts,
+store secrets or perform builds and deployments.
 
 ## Data Model
 
@@ -20,6 +20,7 @@ Each environment contains:
 
 - A UUID identifier.
 - An immutable parent project identifier.
+- An optional deployment target identifier.
 - A name, slug and description.
 - Creation and modification timestamps.
 - An optional archival timestamp.
@@ -29,7 +30,10 @@ projects with `ON DELETE RESTRICT` and a unique index on the parent
 project identifier and slug.
 
 The workspace identifier is derived from the parent project rather
-than stored redundantly on the environment.
+than stored redundantly on the environment. The nullable
+`deployment_target_id` foreign key references a workspace-owned target
+with `ON DELETE RESTRICT` and has its own index. The backend enforces
+that the target belongs to the same workspace as the parent project.
 
 ### Metadata Validation
 
@@ -86,6 +90,7 @@ are required for all operations.
 | Retrieve environment details | Yes | Yes | Yes | Yes |
 | Create | Yes | Yes | Yes | No |
 | Edit active environment | Yes | Yes | Yes | No |
+| Assign, replace or remove target | Yes | Yes | No | No |
 | Archive | Yes | Yes | No | No |
 | Restore | Yes | Yes | No | No |
 | Permanently delete archived environment | Yes | No | No | No |
@@ -97,6 +102,27 @@ not authorize a mismatched request.
 
 All mutations are denied when the parent project is archived.
 Read access remains available to authorized workspace members.
+
+## Deployment Target Assignment
+
+New environments are unassigned. Owners and administrators may
+assign or replace an active Docker Engine or Podman target from
+the same workspace, or remove the assignment. Multiple environments
+may reference the same target. Members and viewers can read the
+assignment but cannot change it.
+
+The environment and its parent project must be active. Archived
+projects and environments retain existing assignments; restore them
+before changing or removing an assignment. A target cannot be archived
+while any environment references it, including archived environments.
+Deleting an eligible archived environment removes only that
+environment's reference; it does not archive or delete the target.
+
+Metadata updates do not change target assignments. Assignments are
+managed through separate RPC methods and identify configuration only;
+they do not connect to a host or trigger deployment operations.
+
+See [Deployment Targets](deployment-targets.md).
 
 ## Interaction with Project Lifecycle
 
@@ -136,6 +162,8 @@ See [Project Lifecycle](project-lifecycle.md).
 | `environment.archive` | Workspace, project and environment | Environment metadata |
 | `environment.restore` | Workspace, project and environment | Environment metadata |
 | `environment.delete` | Workspace, project and environment | Deleted resource identifiers |
+| `environment.bindTarget` | Workspace, project, environment and target | Updated environment |
+| `environment.unbindTarget` | Workspace, project and environment | Updated environment |
 
 All RPC methods use the authenticated session to determine the actor.
 Clients must not supply a user identifier or role as authorization.
@@ -195,7 +223,30 @@ Each of these methods uses the same identifier structure:
 
 A metadata response includes `id`, `workspaceId`, `projectId`,
 `name`, `slug`, `description`, `createdAt`, `updatedAt` and
-the nullable `archivedAt` field.
+the nullable `archivedAt` and `deploymentTargetId` fields.
+
+### Assign or replace a target
+
+`environment.bindTarget` accepts:
+
+```json
+{
+  "workspaceId": "<workspace-id>",
+  "projectId": "<project-id>",
+  "environmentId": "<environment-id>",
+  "targetId": "<target-id>"
+}
+```
+
+The target must be active and scoped to the same workspace. An unknown
+or foreign target uses the same generic not-found response. An archived
+target returns conflict.
+
+`environment.unbindTarget` accepts only the workspace, project and
+environment identifiers. It clears the assignment. Both methods return
+environment metadata with the resulting `deploymentTargetId` (UUID
+string or null). Repeating an unchanged assignment or unassignment
+is a no-op.
 
 ### Permanent Deletion
 
@@ -233,7 +284,7 @@ Repeated deletion of a deleted environment returns not found.
 | `101` | Invalid or expired session. |
 | `103` | Insufficient permissions. |
 | `107` | Invalid request, metadata or slug confirmation. |
-| `404` | Project or environment not found in the requested scope. |
+| `404` | Project, environment or target not found in the requested scope. |
 | `409` | Slug, lifecycle or database constraint conflict. |
 
 Missing and out-of-scope resources are not disclosed through
@@ -247,10 +298,15 @@ environment rows when changing them. This coordinates environment
 changes with the project lifecycle.
 
 Database constraints preserve slug uniqueness and prevent deletion
-of a project referenced by an environment.
+of a project or target referenced by an environment. Binding mutations
+lock the parent project, then the environment, then the active target
+when assigning it. Target archival takes the same target lock before
+checking environment references, preventing a concurrent assignment
+from racing with archival.
 
 Updating unchanged normalized metadata, archiving an already
-archived environment, and restoring an already active environment
+archived environment, restoring an already active environment,
+and repeating unchanged environment target bindings or removals
 are no-op operations. No-op operations do not change timestamps,
 create additional audit events or publish realtime notifications.
 
@@ -274,11 +330,13 @@ notifications with matching event names:
 | `environment.archived` | Environment archived. |
 | `environment.restored` | Environment restored. |
 | `environment.deleted` | Environment permanently deleted. |
+| `environment.target.bound` | Environment target assigned or replaced. |
+| `environment.target.unbound` | Environment target assignment removed. |
 
 Audit events use resource type `environment`. They contain actor,
 workspace and environment identifiers and, for RPC requests,
 the server-generated request ID. They do not contain previous
-or updated metadata values or the deletion confirmation slug.
+or updated metadata values, previous/new target identifiers or the deletion confirmation slug.
 
 Existing audit history is retained after environment deletion.
 
@@ -307,7 +365,11 @@ Projects → Project details → Environments.
 
 The interface provides separate active and archived lists, create
 and edit forms, archival and restoration confirmation, and an exact
-slug confirmation dialog for permanent deletion.
+slug confirmation dialog for permanent deletion. Environment cards also
+display the assigned target and provider. Owners and administrators can
+open a separate assignment dialog on active environments, select an
+active workspace target, or remove the assignment. Changes require
+explicit confirmation.
 
 The interface hides or disables actions according to workspace roles,
 project state, environment state and connection availability.
@@ -327,7 +389,9 @@ isolation, all lifecycle permissions, slug reservation, exact slug
 confirmation, archived parent restrictions, project deletion
 dependencies, transaction rollback, audit correlation, concurrent
 creation and lifecycle operations, distributed realtime publication
-and broker failures.
+and broker failures. Target-related tests additionally cover binding
+permissions, reference constraints, binding rollback, idempotence,
+concurrent archival versus binding and distributed assignment events.
 
 Use the isolated PostgreSQL and Valkey test environment described
 in [Local Development](development.md).
@@ -355,8 +419,8 @@ be exercised through the project detail page using two browser tabs.
 ## Future Considerations
 
 Deployment connectivity, target capability checks, build execution,
-secret management and runtime workload management require separate
-architectural decisions.
+secret management and runtime workload management are planned as separate
+features. See [Architecture](architecture.md) and the [Roadmap](../ROADMAP.md).
 
 Future resources attached to environments must introduce explicit
 dependency rules. Archiving or deleting an environment must not

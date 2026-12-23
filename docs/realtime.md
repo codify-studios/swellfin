@@ -107,12 +107,33 @@ Currently supported environment methods:
 | `environment.archive` | Archive an environment. |
 | `environment.restore` | Restore an environment. |
 | `environment.delete` | Permanently delete an archived environment. |
+| `environment.bindTarget` | Assign or replace an active deployment target for an active environment. |
+| `environment.unbindTarget` | Remove the environment's target assignment. |
 
 All environment RPC operations validate the workspace and project
 scope. Environment reads are available to all workspace roles.
 Creation and updates require owner, admin or member; archive and
 restore require owner or admin; deletion requires owner and exact
 slug confirmation. All mutations require an active parent project.
+
+Currently supported deployment target methods:
+
+| Method | Description |
+| --- | --- |
+| `target.providers` | List the workspace's selectable provider kinds. |
+| `target.list` | List active or archived workspace targets. |
+| `target.get` | Retrieve deployment target metadata. |
+| `target.create` | Register a Docker Engine or Podman target. |
+| `target.update` | Update active target metadata; provider kind is immutable. |
+| `target.archive` | Archive a target with no environment references. |
+| `target.restore` | Restore an archived target. |
+
+All workspace roles can read targets and their provider catalog.
+Only owners and administrators may manage targets or environment
+bindings. A binding requires a target in the same workspace and an
+active project, environment and target. Unbinding requires an active
+project and environment. These methods manage configuration only;
+they do not contact hosts or execute deployments.
 
 The backend enforces workspace boundaries independently of frontend
 navigation and visibility.
@@ -122,7 +143,7 @@ notify subscribed clients, including the requesting client if subscribed,
 that application state may have changed.
 
 See [Project Lifecycle](project-lifecycle.md) and
-[Environment Lifecycle](environment-lifecycle.md) for lifecycle
+[Environment Lifecycle](environment-lifecycle.md) and [Deployment Targets](deployment-targets.md) for lifecycle
 rules and request structures.
 
 ## Event delivery
@@ -144,6 +165,12 @@ Currently supported events:
 | `environment.archived` | An environment was archived. |
 | `environment.restored` | An environment was restored. |
 | `environment.deleted` | An archived environment was permanently deleted. |
+| `target.created` | A deployment target was registered. |
+| `target.updated` | Active target metadata was modified. |
+| `target.archived` | An unreferenced target was archived. |
+| `target.restored` | An archived target was restored. |
+| `environment.target.bound` | An environment target was assigned or replaced. |
+| `environment.target.unbound` | An environment target assignment was removed. |
 
 Events contain an event type rather than complete resource data.
 
@@ -164,8 +191,9 @@ as the associated mutation.
 Publication failures are logged and do not roll back committed
 application state.
 
-Failed mutations, unchanged project or environment updates and
-unchanged lifecycle requests do not publish workspace events.
+Failed mutations, unchanged project, environment or target metadata
+updates, unchanged lifecycle requests and unchanged environment
+assignments do not publish workspace events.
 
 ## Client state synchronization
 
@@ -182,6 +210,11 @@ Environment query keys include the authenticated user, workspace
 and parent project identifiers. Active and archived lists have
 separate query keys.
 
+Target query keys are scoped to the authenticated user and workspace,
+with separate keys for active lists, archived lists, provider catalog
+and details. Environment cards resolve assigned target metadata using
+the workspace's active target list.
+
 After receiving any supported project notification, the client
 invalidates project queries belonging to the affected workspace.
 
@@ -192,13 +225,15 @@ Affected queries include:
 - Project details.
 
 Project archival, restoration and deletion notifications also
-invalidate environment queries. Environment notifications invalidate
-environment queries within the affected workspace without invalidating
-project metadata queries.
+invalidate environment and target queries. Environment notifications,
+including binding changes, invalidate environment queries within the
+affected workspace without invalidating project metadata queries.
+Target notifications invalidate target queries, which also refresh the
+metadata displayed for assigned targets on environment cards.
 
 Observed queries reload authoritative state through RPC.
 
-Local project and environment mutation handling also invalidates
+Local project, environment and target mutation handling also invalidates
 the affected queries.
 This prevents the requesting client from depending exclusively on
 realtime publication delivery.
@@ -206,16 +241,16 @@ realtime publication delivery.
 Inactive queries remain subject to normal query cache invalidation
 and refetch behavior.
 
-The web application does not modify authoritative project
-or environment state directly from realtime notification payloads.
+The web application does not modify authoritative project, environment
+or target state directly from realtime notification payloads.
 
 Archived projects and their environments become read-only once the
 updated project state is retrieved. Archived environments are also
 read-only until restored.
 
 The editing and lifecycle confirmation interfaces detect observed
-changes to project or environment metadata or lifecycle state while
-a dialog is open and prevent submission of an outdated form or
+changes to project, environment or target metadata, target assignments
+or lifecycle state while a dialog is open and prevent submission of an outdated form or
 confirmation.
 
 Full optimistic concurrency control using a client-provided resource
@@ -226,7 +261,7 @@ query invalidation. This may result in additional RPC requests.
 
 ## Reconnection and recovery
 
-Clients invalidate project and environment queries after subscribing,
+Clients invalidate project, environment and target queries after subscribing,
 including after reconnecting to a different backend instance.
 
 Realtime notifications invalidate the corresponding cached queries.
@@ -241,13 +276,13 @@ than replaying individual events.
 
 RPC requests receive server-generated request IDs.
 
-Structured logs associated with project and environment mutations and
+Structured logs associated with project, environment and target mutations and
 subsequent workspace publications use the same request ID.
 
 This enables correlation between:
 
 - RPC execution
-- Project and environment mutations
+- Project, environment and target mutations, including target assignments
 - Persisted audit events
 - Realtime publication attempts
 
@@ -290,6 +325,11 @@ The tests cover:
 - Workspace isolation for environment notifications.
 - Absence of publications for rejected or unchanged environment mutations.
 - Preservation of committed environment state when publication fails.
+- Cross-node publication of all target lifecycle and environment binding events.
+- Cross-node reads of updated target lists, metadata and environment assignments.
+- Workspace isolation and rejection of unauthorized target and binding operations.
+- Absence of publications for rejected or unchanged target and assignment operations.
+- Target and binding publication after committed audit records; rollback or post-commit broker failure behavior.
 
 Use dedicated test infrastructure and configure:
 
