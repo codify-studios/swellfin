@@ -66,6 +66,13 @@ func (s *Service) Update(
 				)
 			}
 
+			if record.ArchivedAt != nil {
+				return fmt.Errorf(
+					"%w: project is archived",
+					ErrConflict,
+				)
+			}
+
 			validated, err := validateCreateInput(
 				CreateInput(input),
 			)
@@ -90,6 +97,7 @@ func (s *Service) Update(
 				Where(
 					project.IDEQ(projectID),
 					project.WorkspaceIDEQ(workspaceID),
+					project.ArchivedAtIsNil(),
 					project.UpdatedAtEQ(record.UpdatedAt),
 					project.NameEQ(record.Name),
 					project.SlugEQ(record.Slug),

@@ -42,6 +42,10 @@ func (Project) Fields() []ent.Field {
 		field.Time("updated_at").
 			Default(time.Now).
 			UpdateDefault(time.Now),
+
+		field.Time("archived_at").
+			Optional().
+			Nillable(),
 	}
 }
 

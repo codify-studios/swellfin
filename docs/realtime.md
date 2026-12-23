@@ -78,20 +78,30 @@ Currently supported project methods:
 
 | Method | Description |
 | --- | --- |
-| `project.list` | List projects belonging to a workspace. |
-| `project.get` | Retrieve project metadata. |
-| `project.create` | Create a project within a workspace. |
-| `project.update` | Update existing project metadata. |
+| `project.list` | List active or archived projects belonging to a workspace. |
+| `project.get` | Retrieve metadata for an active or archived project. |
+| `project.create` | Create an active project within a workspace. |
+| `project.update` | Update active project metadata. |
+| `project.archive` | Archive an active project. |
+| `project.restore` | Restore an archived project. |
 
 Project read operations are available to all workspace roles.
 
 Project creation and updates require the owner, admin or member role.
 
+Project archival and restoration require the owner or admin role.
+
+Archived projects cannot be edited until restored.
+
 The backend enforces workspace boundaries independently of frontend
 navigation and visibility.
 
 RPC responses are sent to the requesting client. Workspace publications
-notify other subscribed clients that application state may have changed.
+notify subscribed clients, including the requesting client if subscribed,
+that application state may have changed.
+
+See [Project Lifecycle](project-lifecycle.md) for lifecycle rules
+and request structures.
 
 ## Event delivery
 
@@ -103,7 +113,9 @@ Currently supported events:
 | Event | Description |
 | --- | --- |
 | `project.created` | A project was successfully created. |
-| `project.updated` | Existing project metadata was successfully modified. |
+| `project.updated` | Active project metadata was successfully modified. |
+| `project.archived` | An active project was successfully archived. |
+| `project.restored` | An archived project was successfully restored. |
 
 Events contain an event type rather than complete resource data.
 
@@ -111,7 +123,7 @@ Example publication payload:
 
 ```json
 {
-  "type": "project.updated"
+  "type": "project.archived"
 }
 ```
 
@@ -124,8 +136,8 @@ as the associated mutation.
 Publication failures are logged and do not roll back committed
 application state.
 
-Failed mutations and unchanged project updates do not publish workspace
-events.
+Failed mutations, unchanged project updates and unchanged lifecycle
+requests do not publish workspace events.
 
 ## Client state synchronization
 
@@ -134,27 +146,43 @@ through RPC.
 
 Project query keys are scoped to the authenticated user and workspace.
 
+Active and archived project lists use separate query keys.
+
 Project detail queries additionally include the project identifier.
 
-After receiving a `project.created` or `project.updated` notification,
-the client invalidates project queries belonging to the affected
-workspace.
+After receiving any supported project notification, the client
+invalidates project queries belonging to the affected workspace.
 
-Active project list and detail queries reload authoritative state
-through RPC.
+Affected queries include:
 
-Successful local project updates also invalidate the affected queries.
+- Active project lists.
+- Archived project lists.
+- Project details.
+
+Observed queries reload authoritative state through RPC.
+
+Successful local project mutations also invalidate the affected queries.
 This prevents the requesting client from depending exclusively on
 realtime publication delivery.
 
 Inactive queries remain subject to normal query cache invalidation
 and refetch behavior.
 
-The editing interface detects observed changes to project metadata
-while a form is open and prevents submission of an outdated form.
+The web application does not modify authoritative project state
+directly from realtime notification payloads.
+
+Archived projects become read-only in the user interface once the
+updated project state is retrieved.
+
+The editing and lifecycle confirmation interfaces detect observed
+changes to project metadata or lifecycle state while a dialog is
+open and prevent submission of an outdated form or confirmation.
 
 Full optimistic concurrency control using a client-provided resource
 version is not currently implemented.
+
+Local mutation handling and realtime notifications can both trigger
+query invalidation. This may result in additional RPC requests.
 
 ## Reconnection and recovery
 
@@ -208,9 +236,15 @@ The tests cover:
 - Cross-node delivery of project update events.
 - Retrieval of updated project metadata through another node.
 - Retrieval of updated project lists through another node.
+- Cross-node delivery of project archival events.
+- Cross-node delivery of project restoration events.
+- Retrieval of active and archived project lists through another node.
+- Retrieval of updated lifecycle state through another node.
 - Absence of publications for unchanged project metadata.
-- Rejection of unauthorized project updates.
-- Persistence of successful project update audit events.
+- Absence of publications for unchanged lifecycle requests.
+- Rejection of unauthorized project mutations.
+- Persistence of successful project mutation audit events.
+- Preservation of committed project state when publication fails.
 
 Use dedicated test infrastructure and configure:
 
@@ -233,3 +267,4 @@ and therefore takes longer than ordinary unit tests.
 - Realtime connection and broker metrics.
 - Subscription limits and operational monitoring.
 - Resource version-based optimistic concurrency control.
+- Optimization of overlapping client query invalidations.

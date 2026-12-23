@@ -1,14 +1,15 @@
 import { useGetIdentity } from "@refinedev/core";
 import { useQuery } from "@tanstack/react-query";
 import { State } from "centrifuge";
-import { ArrowRightIcon, FolderIcon, RefreshCwIcon } from "lucide-react";
-import { Link } from "react-router";
+import { ArchiveIcon, ArrowRightIcon, FolderIcon, RefreshCwIcon } from "lucide-react";
+import { Link, useSearchParams } from "react-router";
 
 import { CreateProjectDialog } from "@/components/projects/create-project-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Identity } from "@/lib/auth";
-import { listProjects, projectPath, projectQueryKey } from "@/lib/projects";
+import { listProjects, projectListQueryKey, projectPath, projectsPath } from "@/lib/projects";
+import { cn } from "@/lib/utils";
 import { useRealtime } from "@/providers/realtime-context";
 import { useWorkspace } from "@/providers/workspace-context";
 
@@ -17,24 +18,29 @@ export default function ProjectsPage() {
   const { client, connection } = useRealtime();
   const { activeWorkspace, status } = useWorkspace();
 
+  const [searchParams] = useSearchParams();
+
+  const archived = searchParams.get("archived") === "true";
+
   const userId = identity?.id;
   const workspaceId = activeWorkspace?.id;
 
   const connected = connection === State.Connected;
+
   const canCreate =
     activeWorkspace?.role === "owner" ||
     activeWorkspace?.role === "admin" ||
     activeWorkspace?.role === "member";
 
   const query = useQuery({
-    queryKey: projectQueryKey(userId, workspaceId),
+    queryKey: projectListQueryKey(userId, workspaceId, archived),
 
     queryFn: () => {
       if (!workspaceId) {
         throw new Error("No workspace selected.");
       }
 
-      return listProjects(client, workspaceId);
+      return listProjects(client, workspaceId, archived);
     },
 
     enabled: connected && status === "ready" && Boolean(userId) && Boolean(workspaceId),
@@ -44,9 +50,12 @@ export default function ProjectsPage() {
     retry: 1,
   });
 
+  const viewLinkClassName =
+    "inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
   return (
     <section className="space-y-6">
-      <header className="flex items-center justify-between gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
 
@@ -67,20 +76,60 @@ export default function ProjectsPage() {
             }}
             className="rounded-md"
           >
-            <RefreshCwIcon className="size-4" />
+            <RefreshCwIcon className={cn("size-4", query.isFetching && "animate-spin")} />
             Refresh
           </Button>
 
-          {canCreate && connected && status === "ready" && userId && activeWorkspace && (
-            <CreateProjectDialog
-              key={`${userId}:${activeWorkspace.id}`}
-              userId={userId}
-              workspaceId={activeWorkspace.id}
-              workspaceName={activeWorkspace.name}
-            />
-          )}
+          {!archived &&
+            canCreate &&
+            connected &&
+            status === "ready" &&
+            userId &&
+            activeWorkspace && (
+              <CreateProjectDialog
+                key={`${userId}:${activeWorkspace.id}`}
+                userId={userId}
+                workspaceId={activeWorkspace.id}
+                workspaceName={activeWorkspace.name}
+              />
+            )}
         </div>
       </header>
+
+      {status === "ready" && activeWorkspace && userId && (
+        <nav
+          aria-label="Project views"
+          className="inline-flex items-center gap-1 rounded-lg border bg-muted/40 p-1"
+        >
+          <Link
+            to={projectsPath(workspaceId)}
+            aria-current={archived ? undefined : "page"}
+            className={cn(
+              viewLinkClassName,
+              archived
+                ? "text-muted-foreground hover:text-foreground"
+                : "bg-background text-foreground shadow-sm",
+            )}
+          >
+            <FolderIcon className="size-4" />
+            Active
+          </Link>
+
+          <Link
+            to={projectsPath(workspaceId, true)}
+            aria-current={archived ? "page" : undefined}
+            className={cn(
+              viewLinkClassName,
+              archived
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <ArchiveIcon className="size-4" />
+            Archived
+          </Link>
+        </nav>
+      )}
 
       {!connected ? (
         <Card className="rounded-md">
@@ -109,26 +158,34 @@ export default function ProjectsPage() {
       ) : query.isPending ? (
         <Card className="rounded-md">
           <CardContent className="py-8 text-sm text-muted-foreground">
-            Loading projects...
+            <output>{archived ? "Loading archived projects..." : "Loading projects..."}</output>
           </CardContent>
         </Card>
       ) : query.isError ? (
         <Card className="rounded-md">
           <CardContent className="py-8 text-sm text-destructive">
-            Projects could not be loaded.
+            <p role="alert">Projects could not be loaded.</p>
           </CardContent>
         </Card>
       ) : query.data.length === 0 ? (
         <Card className="rounded-md border-dashed">
           <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
             <div className="flex size-12 items-center justify-center rounded-md border bg-muted">
-              <FolderIcon className="size-6 text-muted-foreground" />
+              {archived ? (
+                <ArchiveIcon className="size-6 text-muted-foreground" />
+              ) : (
+                <FolderIcon className="size-6 text-muted-foreground" />
+              )}
             </div>
 
-            <h2 className="font-medium">No projects yet</h2>
+            <h2 className="font-medium">
+              {archived ? "No archived projects" : "No active projects"}
+            </h2>
 
             <p className="text-sm text-muted-foreground">
-              This workspace does not contain any projects.
+              {archived
+                ? "This workspace does not contain any archived projects."
+                : "This workspace does not contain any active projects."}
             </p>
           </CardContent>
         </Card>
@@ -145,7 +202,11 @@ export default function ProjectsPage() {
                 <CardHeader>
                   <div className="flex items-start gap-3">
                     <div className="flex size-10 shrink-0 items-center justify-center rounded-md border bg-muted">
-                      <FolderIcon className="size-5" />
+                      {project.archivedAt !== null ? (
+                        <ArchiveIcon className="size-5 text-muted-foreground" />
+                      ) : (
+                        <FolderIcon className="size-5" />
+                      )}
                     </div>
 
                     <div className="min-w-0 flex-1 space-y-1">

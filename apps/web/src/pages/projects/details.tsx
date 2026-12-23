@@ -1,11 +1,12 @@
 import { useGetIdentity } from "@refinedev/core";
 import { useQuery } from "@tanstack/react-query";
 import { State } from "centrifuge";
-import { ArrowLeftIcon, FolderIcon, RefreshCwIcon } from "lucide-react";
+import { ArchiveIcon, ArrowLeftIcon, FolderIcon, RefreshCwIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router";
 
 import { EditProjectDialog } from "@/components/projects/edit-project-dialog";
+import { ProjectLifecycleDialog } from "@/components/projects/project-lifecycle-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -98,21 +99,53 @@ function ProjectDetailsSkeleton() {
 }
 
 function ProjectDetails({ project, workspaceName }: { project: Project; workspaceName: string }) {
+  const archived = project.archivedAt !== null;
+
   return (
     <div className="space-y-6">
       <header className="flex items-center gap-4">
         <div className="flex size-12 shrink-0 items-center justify-center rounded-md border bg-muted">
-          <FolderIcon className="size-6" />
+          {archived ? (
+            <ArchiveIcon className="size-6 text-muted-foreground" />
+          ) : (
+            <FolderIcon className="size-6" />
+          )}
         </div>
 
         <div className="min-w-0 space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight wrap-break-word">{project.name}</h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-semibold tracking-tight wrap-break-word">
+              {project.name}
+            </h1>
+
+            {archived && (
+              <span className="inline-flex items-center gap-1.5 rounded-md border bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
+                <ArchiveIcon className="size-3" />
+                Archived
+              </span>
+            )}
+          </div>
 
           <p className="text-sm wrap-break-word text-muted-foreground">
             {workspaceName} / {project.slug}
           </p>
         </div>
       </header>
+
+      {archived && (
+        <div className="flex items-start gap-3 rounded-md border bg-muted/40 p-4">
+          <ArchiveIcon className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+
+          <div className="space-y-1">
+            <p className="text-sm font-medium">This project is archived.</p>
+
+            <p className="text-sm text-muted-foreground">
+              Project data is retained. The project is read-only until an owner or administrator
+              restores it.
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card className="min-w-0 rounded-md">
@@ -157,6 +190,22 @@ function ProjectDetails({ project, workspaceName }: { project: Project; workspac
               </div>
 
               <div className="min-w-0 space-y-1">
+                <dt className="text-xs text-muted-foreground">Status</dt>
+
+                <dd className="text-sm font-medium">{archived ? "Archived" : "Active"}</dd>
+              </div>
+
+              {project.archivedAt !== null && (
+                <div className="min-w-0 space-y-1">
+                  <dt className="text-xs text-muted-foreground">Archived at</dt>
+
+                  <dd className="text-sm">
+                    <time dateTime={project.archivedAt}>{formatDate(project.archivedAt)}</time>
+                  </dd>
+                </div>
+              )}
+
+              <div className="min-w-0 space-y-1">
                 <dt className="text-xs text-muted-foreground">Created</dt>
 
                 <dd className="text-sm">
@@ -199,8 +248,9 @@ export default function ProjectDetailsPage() {
 
   const workspace = workspaces.find((item) => item.id === workspaceId);
 
-  const canEdit =
-    workspace?.role === "owner" || workspace?.role === "admin" || workspace?.role === "member";
+  const canManageLifecycle = workspace?.role === "owner" || workspace?.role === "admin";
+
+  const canEdit = canManageLifecycle || workspace?.role === "member";
 
   const enabled =
     connected && status === "ready" && validRoute && Boolean(userId) && Boolean(workspace);
@@ -232,6 +282,8 @@ export default function ProjectDetailsPage() {
     },
   });
 
+  const archived = typeof query.data?.archivedAt === "string";
+
   let content: ReactNode;
 
   if (!validRoute) {
@@ -248,7 +300,7 @@ export default function ProjectDetailsPage() {
     );
   } else if (query.isError) {
     content = <ProjectDetailMessage message={projectErrorMessage(query.error)} error />;
-  } else if (query.isPending || query.isFetching || !query.data) {
+  } else if (query.isPending || !query.data) {
     content = <ProjectDetailsSkeleton />;
   } else {
     content = <ProjectDetails project={query.data} workspaceName={workspace.name} />;
@@ -258,17 +310,31 @@ export default function ProjectDetailsPage() {
     <section className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <Link
-          to={projectsPath(workspace?.id)}
+          to={projectsPath(workspace?.id, archived)}
           className="inline-flex items-center gap-2 rounded-sm text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowLeftIcon className="size-4" />
-          Back to projects
+          {archived ? "Back to archived projects" : "Back to projects"}
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
-          {enabled && userId && canEdit && query.data && !query.isError && (
-            <EditProjectDialog
-              key={`${userId}:${workspaceId}:${projectId}`}
+          {enabled &&
+            userId &&
+            canEdit &&
+            query.data &&
+            query.data.archivedAt === null &&
+            !query.isError && (
+              <EditProjectDialog
+                key={`${userId}:${workspaceId}:${projectId}`}
+                userId={userId}
+                project={query.data}
+                refreshing={query.isFetching}
+              />
+            )}
+
+          {enabled && userId && canManageLifecycle && query.data && !query.isError && (
+            <ProjectLifecycleDialog
+              key={`${userId}:${workspaceId}:${projectId}:lifecycle`}
               userId={userId}
               project={query.data}
               refreshing={query.isFetching}

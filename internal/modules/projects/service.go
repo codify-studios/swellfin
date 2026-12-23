@@ -43,6 +43,33 @@ func (s *Service) List(
 	userID uuid.UUID,
 	workspaceID uuid.UUID,
 ) ([]Summary, error) {
+	return s.listByArchivalState(
+		ctx,
+		userID,
+		workspaceID,
+		false,
+	)
+}
+
+func (s *Service) ListArchived(
+	ctx context.Context,
+	userID uuid.UUID,
+	workspaceID uuid.UUID,
+) ([]Summary, error) {
+	return s.listByArchivalState(
+		ctx,
+		userID,
+		workspaceID,
+		true,
+	)
+}
+
+func (s *Service) listByArchivalState(
+	ctx context.Context,
+	userID uuid.UUID,
+	workspaceID uuid.UUID,
+	archived bool,
+) ([]Summary, error) {
 	err := s.workspaces.RequireRole(
 		ctx,
 		userID,
@@ -56,9 +83,17 @@ func (s *Service) List(
 		return nil, err
 	}
 
-	records, err := s.client.Project.
+	query := s.client.Project.
 		Query().
-		Where(project.WorkspaceIDEQ(workspaceID)).
+		Where(project.WorkspaceIDEQ(workspaceID))
+
+	if archived {
+		query.Where(project.ArchivedAtNotNil())
+	} else {
+		query.Where(project.ArchivedAtIsNil())
+	}
+
+	records, err := query.
 		Order(project.BySlug()).
 		All(ctx)
 	if err != nil {
@@ -221,5 +256,6 @@ func toSummary(record *ent.Project) Summary {
 		Description: record.Description,
 		CreatedAt:   record.CreatedAt,
 		UpdatedAt:   record.UpdatedAt,
+		ArchivedAt:  record.ArchivedAt,
 	}
 }

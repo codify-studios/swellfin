@@ -76,6 +76,8 @@ export function useWorkspaceEvents({
       switch (data.type) {
         case "project.created":
         case "project.updated":
+        case "project.archived":
+        case "project.restored":
           invalidateProjects();
           break;
       }
