@@ -35,7 +35,9 @@ func (r *Router) handleRPC(
 		"project.list",
 		"project.get",
 		"project.create",
-		"project.update":
+		"project.update",
+		"project.archive",
+		"project.restore":
 
 		method = event.Method
 	}
@@ -140,6 +142,22 @@ func (r *Router) handleRPC(
 			ctx,
 			userID,
 			event.Data,
+		)
+
+	case "project.archive":
+		return r.setProjectArchived(
+			ctx,
+			userID,
+			event.Data,
+			true,
+		)
+
+	case "project.restore":
+		return r.setProjectArchived(
+			ctx,
+			userID,
+			event.Data,
+			false,
 		)
 
 	default:

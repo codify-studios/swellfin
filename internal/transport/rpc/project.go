@@ -27,7 +27,8 @@ var (
 )
 
 type listProjectsRequest struct {
-	WorkspaceID uuid.UUID `json:"workspaceId"`
+	WorkspaceID uuid.UUID       `json:"workspaceId"`
+	Archived    json.RawMessage `json:"archived,omitempty"`
 }
 
 type getProjectRequest struct {
@@ -46,6 +47,11 @@ type updateProjectRequest struct {
 	Name        *string   `json:"name"`
 	Slug        *string   `json:"slug"`
 	Description *string   `json:"description"`
+}
+
+type projectLifecycleRequest struct {
+	WorkspaceID uuid.UUID `json:"workspaceId"`
+	ProjectID   uuid.UUID `json:"projectId"`
 }
 
 func (r *Router) listProjects(
@@ -69,7 +75,20 @@ func (r *Router) listProjects(
 			centrifuge.ErrorBadRequest
 	}
 
-	result, err := r.projectService.List(
+	list := r.projectService.List
+
+	switch string(input.Archived) {
+	case "", "false":
+
+	case "true":
+		list = r.projectService.ListArchived
+
+	default:
+		return centrifuge.RPCReply{},
+			centrifuge.ErrorBadRequest
+	}
+
+	result, err := list(
 		ctx,
 		actorID,
 		input.WorkspaceID,
@@ -210,6 +229,62 @@ func (r *Router) updateProject(
 			ctx,
 			input.WorkspaceID,
 			realtime.EventProjectUpdated,
+		)
+	}
+
+	return encodeProjectReply(
+		ctx,
+		result.Project,
+	)
+}
+
+func (r *Router) setProjectArchived(
+	ctx context.Context,
+	userID string,
+	data []byte,
+	archived bool,
+) (centrifuge.RPCReply, error) {
+	actorID, err := uuid.Parse(userID)
+	if err != nil || actorID == uuid.Nil {
+		return centrifuge.RPCReply{},
+			centrifuge.ErrorUnauthorized
+	}
+
+	input, err := decodeRequest[projectLifecycleRequest](data)
+	if err != nil {
+		return centrifuge.RPCReply{}, err
+	}
+
+	if input.WorkspaceID == uuid.Nil ||
+		input.ProjectID == uuid.Nil {
+		return centrifuge.RPCReply{},
+			centrifuge.ErrorBadRequest
+	}
+
+	operation := r.projectService.Restore
+	eventType := realtime.EventProjectRestored
+
+	if archived {
+		operation = r.projectService.Archive
+		eventType = realtime.EventProjectArchived
+	}
+
+	result, err := operation(
+		ctx,
+		actorID,
+		input.WorkspaceID,
+		input.ProjectID,
+	)
+	if err != nil {
+		return centrifuge.RPCReply{},
+			mapProjectError(ctx, err)
+	}
+
+	if result.Changed {
+		r.publishProjectEvent(
+			ctx,
+			input.WorkspaceID,
+			eventType,
 		)
 	}
 

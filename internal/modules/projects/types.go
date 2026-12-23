@@ -3,13 +3,14 @@ package projects
 import "time"
 
 type Summary struct {
-	ID          string    `json:"id"`
-	WorkspaceID string    `json:"workspaceId"`
-	Name        string    `json:"name"`
-	Slug        string    `json:"slug"`
-	Description string    `json:"description"`
-	CreatedAt   time.Time `json:"createdAt"`
-	UpdatedAt   time.Time `json:"updatedAt"`
+	ID          string     `json:"id"`
+	WorkspaceID string     `json:"workspaceId"`
+	Name        string     `json:"name"`
+	Slug        string     `json:"slug"`
+	Description string     `json:"description"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	UpdatedAt   time.Time  `json:"updatedAt"`
+	ArchivedAt  *time.Time `json:"archivedAt"`
 }
 
 type CreateInput struct {
@@ -25,6 +26,11 @@ type UpdateInput struct {
 }
 
 type UpdateResult struct {
+	Project Summary
+	Changed bool
+}
+
+type LifecycleResult struct {
 	Project Summary
 	Changed bool
 }

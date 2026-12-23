@@ -26,16 +26,17 @@ swellfin is being built to simplify the lifecycle of self-hosted applications, f
 
 The goal is a single workflow for connecting a Git repository, building an OCI artifact, deploying it to an environment and monitoring its runtime state.
 
-> **Development status:** swellfin is in early development. The platform foundation is available, but application builds, deployments and runtime operations are not yet implemented. It is not ready for production use.
+> **Development status:** swellfin is in early development. The platform foundation and initial project management capabilities are available, but application builds, deployments and runtime operations are not yet implemented. It is not ready for production use.
 
 ## Current capabilities
 
 - **Authentication and sessions** — account sign-in, session validation and sign-out.
 - **Workspaces and roles** — isolated workspaces with owner, admin, member and viewer roles.
-- **Project management** — authorized project listing and creation, with workspace-scoped identifiers.
-- **Realtime communication** — Centrifuge RPC and workspace events over WebSocket.
-- **Logging and audit** — structured logging with request IDs and transactional audit events for project creation.
-- **Web interface** — responsive workspace navigation, project views and light, dark and system themes.
+- **Project management** — authorized project listing, creation, details and metadata editing, with workspace-scoped identifiers.
+- **Project lifecycle** — reversible archival and restoration, archived project views, read-only archived metadata and workspace-scoped slug reservation.
+- **Realtime communication** — Centrifuge RPC and distributed workspace events over WebSocket, with automatic client state synchronization.
+- **Logging and audit** — structured logging with request IDs, authentication auditing and transactional audit events for setup and project mutations.
+- **Web interface** — responsive workspace navigation, active and archived project views, project detail pages and light, dark and system themes.
 - **Continuous integration** — backend and frontend quality checks, isolated Go integration tests, vulnerability scanning and protected main-branch workflows.
 
 ## Technology stack
@@ -48,15 +49,24 @@ The goal is a single workflow for connecting a Git repository, building an OCI a
 | Realtime | Centrifuge |
 | Web application | TypeScript, React, Refine, Vite |
 | UI | shadcn/ui, Tailwind CSS, Base UI |
+| Client state | TanStack Query |
 | Tooling | Moon, pnpm |
 | Automated testing | Go unit and integration tests |
 | Continuous integration | GitHub Actions, Dependabot, govulncheck, pnpm audit |
 
 ## Architecture
 
-The web application uses HTTP for authentication and a persistent WebSocket connection for application RPC and realtime workspace events. The Go backend validates sessions and enforces authorization before accessing workspace resources. PostgreSQL stores persistent application data and audit events, while Valkey supports sessions and realtime messaging.
+The web application uses HTTP for authentication and a persistent WebSocket connection for application RPC and realtime workspace events.
 
-Operations that require audit records persist those records in the same transaction as the state change. Realtime notifications are sent after successful commits; clients reload authoritative state when needed.
+The Go backend validates sessions and enforces authorization before accessing workspace resources. PostgreSQL stores authoritative application data and audit events, while Valkey supports sessions and distributed realtime messaging.
+
+Database mutations that require audit records persist those records in the same transaction as the state change. Realtime notifications are sent after successful commits.
+
+Clients subscribe to workspace channels and reload authoritative state when notified of changes. Additional project-specific WebSocket connections are not required.
+
+Projects can be archived and restored without losing their metadata or reserved slugs. Permanent project deletion is not currently implemented.
+
+See [Realtime Architecture](docs/realtime.md), [Project Lifecycle](docs/project-lifecycle.md) and [Audit Logging](docs/audit-logging.md) for additional information.
 
 ## Repository structure
 
@@ -133,7 +143,11 @@ moon run backend:test
 pnpm --dir apps/web check
 ```
 
-All automated unit and integration tests are written in Go. The frontend is checked through formatting, linting, TypeScript compilation and production builds. Integration tests requiring PostgreSQL or Valkey can be skipped if their environment variables are not configured. For complete coverage, use the [isolated integration-test environment](docs/development.md#isolated-integration-tests).
+All automated unit and integration tests are written in Go.
+
+The frontend is checked through formatting, linting, TypeScript compilation and production builds.
+
+Integration tests requiring PostgreSQL or Valkey can be skipped if their environment variables are not configured. For complete coverage, use the [isolated integration-test environment](docs/development.md#isolated-integration-tests).
 
 ## Roadmap
 
@@ -146,13 +160,18 @@ All automated unit and integration tests are written in Go. The frontend is chec
 | Deployments & Runtime | Deployment lifecycle, rollback and workload management |
 | Observability & Release | Logs, metrics, audit history and initial release |
 
-See the [full roadmap](ROADMAP.md) for individual issues and planned outcomes. Detailed acceptance criteria and current progress are tracked in [GitHub Issues](https://github.com/codify-studios/swellfin/issues) and [Milestones](https://github.com/codify-studios/swellfin/milestones).
+See the [full roadmap](ROADMAP.md) for individual issues and planned outcomes.
+
+Detailed acceptance criteria and current progress are tracked in [GitHub Issues](https://github.com/codify-studios/swellfin/issues) and [Milestones](https://github.com/codify-studios/swellfin/milestones).
 
 ## Documentation
 
 | Guide | Description |
 | --- | --- |
 | [Local Development](docs/development.md) | Environment setup, migrations, tests and development commands |
+| [Project Lifecycle](docs/project-lifecycle.md) | Project states, permissions, archival and restoration |
+| [Realtime Architecture](docs/realtime.md) | WebSocket RPC, workspace subscriptions and distributed event delivery |
+| [Audit Logging](docs/audit-logging.md) | Audit events, request correlation, consistency and retention |
 | [Contributing](CONTRIBUTING.md) | Engineering conventions, branches, commits and pull requests |
 | [Security Policy](SECURITY.md) | Private vulnerability reporting and security practices |
 | [Development Roadmap](ROADMAP.md) | Planned capabilities and upcoming milestones |

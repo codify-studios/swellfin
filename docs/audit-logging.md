@@ -17,6 +17,8 @@ operational structured logs.
 | `setup.completed` | System | User | Workspace |
 | `project.created` | User | Project | Workspace |
 | `project.updated` | User | Project | Workspace |
+| `project.archived` | User | Project | Workspace |
+| `project.restored` | User | Project | Workspace |
 
 Workspace membership changes and additional administrative
 operations must introduce corresponding audit events alongside
@@ -56,9 +58,9 @@ the same request ID.
 
 ### Database Operations
 
-Operations such as initial setup, project creation and project
-updates persist their audit events within the same database
-transaction.
+Operations such as initial setup, project creation, project
+updates, archival and restoration persist their audit events
+within the same database transaction.
 
 If audit persistence fails, the operation must be rolled back.
 
@@ -72,27 +74,44 @@ state or persisted audit events.
 
 Project creation records a `project.created` audit event.
 
-Changes to project metadata record a `project.updated` audit
-event.
+Changes to active project metadata record a `project.updated`
+audit event.
 
-Project update authorization requires an existing workspace
-membership with the owner, admin or member role.
+Project creation and update authorization require an existing
+workspace membership with the owner, admin or member role.
 
-Project update audit events contain the authenticated actor,
+Project archival records a `project.archived` audit event.
+
+Project restoration records a `project.restored` audit event.
+
+Project archival and restoration require an existing workspace
+membership with the owner or admin role.
+
+Project mutation audit events contain the authenticated actor,
 workspace and project identifiers.
 
 Previous and updated metadata values are not included in
 the audit event.
 
 Updates that do not change normalized project metadata are
-treated as no-op operations. They do not modify timestamps,
-create audit events or publish realtime notifications.
+treated as no-op operations.
+
+Archiving an already archived project and restoring an already
+active project are also treated as no-op operations.
+
+No-op operations do not modify timestamps, create audit events
+or publish realtime notifications.
 
 Unauthorized, invalid and conflicting project mutations do
 not create successful audit events.
 
-Reading project lists and project details does not create
-audit events.
+Archived projects cannot be edited until they are restored.
+
+Reading active or archived project lists and project details
+does not create audit events.
+
+See [Project Lifecycle](project-lifecycle.md) for lifecycle
+rules, permissions and state transitions.
 
 ### Authentication
 
@@ -174,6 +193,9 @@ implemented.
 Until retention management is available, audit events remain
 stored in PostgreSQL.
 
+Project archival and restoration do not delete existing
+audit events.
+
 ## Integrity
 
 Audit events are append-only through application operations.
@@ -195,10 +217,14 @@ Audit functionality is covered by Go unit and integration tests:
 - Transactional setup auditing
 - Transactional project creation auditing
 - Transactional project update auditing
+- Transactional project archival auditing
+- Transactional project restoration auditing
 - Transaction rollback on audit persistence failure
 - Workspace isolation
 - Absence of successful audit events for rejected mutations
 - Absence of audit events for unchanged project metadata
+- Absence of duplicate audit events for unchanged lifecycle states
+- Concurrent project archival
 - Audit persistence before realtime publication
 
 Integration tests must use an isolated test database.

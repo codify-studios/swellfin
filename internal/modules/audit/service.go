@@ -70,7 +70,11 @@ func (s *Service) Record(
 
 func validateEvent(event Event) error {
 	switch event.Action {
-	case ActionProjectCreated, ActionProjectUpdated:
+	case ActionProjectCreated,
+		ActionProjectUpdated,
+		ActionProjectArchived,
+		ActionProjectRestored:
+
 		if event.ActorType != auditevent.ActorTypeUser ||
 			event.ActorID == uuid.Nil ||
 			event.WorkspaceID == uuid.Nil ||

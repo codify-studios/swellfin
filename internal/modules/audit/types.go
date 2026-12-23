@@ -9,11 +9,13 @@ import (
 type Action string
 
 const (
-	ActionProjectCreated Action = "project.created"
-	ActionProjectUpdated Action = "project.updated"
-	ActionAuthLogin      Action = "auth.login"
-	ActionAuthLogout     Action = "auth.logout"
-	ActionSetupCompleted Action = "setup.completed"
+	ActionProjectCreated  Action = "project.created"
+	ActionProjectUpdated  Action = "project.updated"
+	ActionProjectArchived Action = "project.archived"
+	ActionProjectRestored Action = "project.restored"
+	ActionAuthLogin       Action = "auth.login"
+	ActionAuthLogout      Action = "auth.logout"
+	ActionSetupCompleted  Action = "setup.completed"
 )
 
 type ResourceType string
