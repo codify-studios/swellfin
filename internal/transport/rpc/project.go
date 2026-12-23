@@ -40,6 +40,14 @@ type createProjectRequest struct {
 	projects.CreateInput
 }
 
+type updateProjectRequest struct {
+	WorkspaceID uuid.UUID `json:"workspaceId"`
+	ProjectID   uuid.UUID `json:"projectId"`
+	Name        *string   `json:"name"`
+	Slug        *string   `json:"slug"`
+	Description *string   `json:"description"`
+}
+
 func (r *Router) listProjects(
 	ctx context.Context,
 	userID string,
@@ -147,31 +155,101 @@ func (r *Router) createProject(
 			mapProjectError(ctx, err)
 	}
 
-	if r.publisher != nil {
-		err := r.publisher.PublishWorkspaceEvent(
-			input.WorkspaceID,
-			realtime.EventProjectCreated,
-		)
-
-		if err != nil {
-			slog.WarnContext(
-				ctx,
-				"workspace event publication failed",
-				"workspace_id", input.WorkspaceID.String(),
-				"event_type", realtime.EventProjectCreated,
-				"error", err,
-			)
-		} else {
-			slog.DebugContext(
-				ctx,
-				"workspace event published",
-				"workspace_id", input.WorkspaceID.String(),
-				"event_type", realtime.EventProjectCreated,
-			)
-		}
-	}
+	r.publishProjectEvent(
+		ctx,
+		input.WorkspaceID,
+		realtime.EventProjectCreated,
+	)
 
 	return encodeProjectReply(ctx, result)
+}
+
+func (r *Router) updateProject(
+	ctx context.Context,
+	userID string,
+	data []byte,
+) (centrifuge.RPCReply, error) {
+	actorID, err := uuid.Parse(userID)
+	if err != nil || actorID == uuid.Nil {
+		return centrifuge.RPCReply{},
+			centrifuge.ErrorUnauthorized
+	}
+
+	input, err := decodeRequest[updateProjectRequest](data)
+	if err != nil {
+		return centrifuge.RPCReply{}, err
+	}
+
+	if input.WorkspaceID == uuid.Nil ||
+		input.ProjectID == uuid.Nil ||
+		input.Name == nil ||
+		input.Slug == nil ||
+		input.Description == nil {
+		return centrifuge.RPCReply{},
+			centrifuge.ErrorBadRequest
+	}
+
+	result, err := r.projectService.Update(
+		ctx,
+		actorID,
+		input.WorkspaceID,
+		input.ProjectID,
+		projects.UpdateInput{
+			Name:        *input.Name,
+			Slug:        *input.Slug,
+			Description: *input.Description,
+		},
+	)
+	if err != nil {
+		return centrifuge.RPCReply{},
+			mapProjectError(ctx, err)
+	}
+
+	if result.Changed {
+		r.publishProjectEvent(
+			ctx,
+			input.WorkspaceID,
+			realtime.EventProjectUpdated,
+		)
+	}
+
+	return encodeProjectReply(
+		ctx,
+		result.Project,
+	)
+}
+
+func (r *Router) publishProjectEvent(
+	ctx context.Context,
+	workspaceID uuid.UUID,
+	eventType realtime.WorkspaceEventType,
+) {
+	if r.publisher == nil {
+		return
+	}
+
+	err := r.publisher.PublishWorkspaceEvent(
+		workspaceID,
+		eventType,
+	)
+	if err != nil {
+		slog.WarnContext(
+			ctx,
+			"workspace event publication failed",
+			"workspace_id", workspaceID.String(),
+			"event_type", eventType,
+			"error", err,
+		)
+
+		return
+	}
+
+	slog.DebugContext(
+		ctx,
+		"workspace event published",
+		"workspace_id", workspaceID.String(),
+		"event_type", eventType,
+	)
 }
 
 func mapProjectError(

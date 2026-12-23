@@ -70,7 +70,7 @@ func (s *Service) Record(
 
 func validateEvent(event Event) error {
 	switch event.Action {
-	case ActionProjectCreated:
+	case ActionProjectCreated, ActionProjectUpdated:
 		if event.ActorType != auditevent.ActorTypeUser ||
 			event.ActorID == uuid.Nil ||
 			event.WorkspaceID == uuid.Nil ||
@@ -78,7 +78,7 @@ func validateEvent(event Event) error {
 			event.ResourceID == uuid.Nil ||
 			event.Outcome != auditevent.OutcomeSuccess {
 			return fmt.Errorf(
-				"%w: invalid project creation event",
+				"%w: invalid project event",
 				ErrInvalidEvent,
 			)
 		}

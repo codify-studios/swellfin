@@ -18,6 +18,17 @@ type CreateInput struct {
 	Description string `json:"description"`
 }
 
+type UpdateInput struct {
+	Name        string `json:"name"`
+	Slug        string `json:"slug"`
+	Description string `json:"description"`
+}
+
+type UpdateResult struct {
+	Project Summary
+	Changed bool
+}
+
 type ListResponse struct {
 	Projects []Summary `json:"projects"`
 }

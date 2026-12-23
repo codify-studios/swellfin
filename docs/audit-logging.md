@@ -16,6 +16,7 @@ operational structured logs.
 | `auth.logout` | User | User | Global |
 | `setup.completed` | System | User | Workspace |
 | `project.created` | User | Project | Workspace |
+| `project.updated` | User | Project | Workspace |
 
 Workspace membership changes and additional administrative
 operations must introduce corresponding audit events alongside
@@ -33,7 +34,7 @@ An audit event contains:
 - Resource ID
 - Optional workspace ID
 - Outcome
-- Request ID
+- Optional request ID
 - Creation timestamp
 
 Audit event creation is controlled exclusively by the backend.
@@ -48,14 +49,50 @@ identifiers.
 Request IDs allow operational logs and persisted audit events
 to be correlated.
 
+Realtime publication logs associated with an RPC mutation use
+the same request ID.
+
 ## Consistency and Failure Handling
 
 ### Database Operations
 
-Operations such as initial setup and project creation persist
-their audit events within the same database transaction.
+Operations such as initial setup, project creation and project
+updates persist their audit events within the same database
+transaction.
 
 If audit persistence fails, the operation must be rolled back.
+
+Realtime notifications are published only after the database
+transaction has successfully committed.
+
+Publication failures do not roll back committed application
+state or persisted audit events.
+
+### Project Management
+
+Project creation records a `project.created` audit event.
+
+Changes to project metadata record a `project.updated` audit
+event.
+
+Project update authorization requires an existing workspace
+membership with the owner, admin or member role.
+
+Project update audit events contain the authenticated actor,
+workspace and project identifiers.
+
+Previous and updated metadata values are not included in
+the audit event.
+
+Updates that do not change normalized project metadata are
+treated as no-op operations. They do not modify timestamps,
+create audit events or publish realtime notifications.
+
+Unauthorized, invalid and conflicting project mutations do
+not create successful audit events.
+
+Reading project lists and project details does not create
+audit events.
 
 ### Authentication
 
@@ -156,7 +193,12 @@ Audit functionality is covered by Go unit and integration tests:
 - Authentication auditing
 - Session failure handling
 - Transactional setup auditing
-- Transaction rollback
+- Transactional project creation auditing
+- Transactional project update auditing
+- Transaction rollback on audit persistence failure
 - Workspace isolation
+- Absence of successful audit events for rejected mutations
+- Absence of audit events for unchanged project metadata
+- Audit persistence before realtime publication
 
 Integration tests must use an isolated test database.
