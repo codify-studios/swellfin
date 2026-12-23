@@ -2,8 +2,8 @@
 
 ## Overview
 
-swellfin supports reversible project archival instead of immediate
-destructive deletion.
+swellfin supports a controlled project lifecycle with reversible
+archival, restoration and explicitly confirmed permanent deletion.
 
 Projects belong to a workspace and have a unique identifier and a
 workspace-scoped slug.
@@ -11,9 +11,12 @@ workspace-scoped slug.
 Archival allows authorized workspace administrators to remove projects
 from active use while preserving their metadata and audit history.
 
+Permanent deletion is restricted to workspace owners and requires
+the project to be archived first.
+
 ## Lifecycle States
 
-A project has one of two lifecycle states:
+A persisted project has one of two lifecycle states:
 
 | State | Description |
 | --- | --- |
@@ -30,6 +33,9 @@ database field.
 
 There is no separate lifecycle status column.
 
+Deleted projects are removed from the database. Deletion is not a
+persisted lifecycle state.
+
 ## State Transitions
 
 ```mermaid
@@ -37,11 +43,14 @@ stateDiagram-v2
     [*] --> Active: Create
     Active --> Archived: Archive
     Archived --> Active: Restore
+    Archived --> [*]: Delete
 ```
 
-Only archival and restoration are currently supported.
+Active projects cannot be deleted directly.
 
-Permanent project deletion is not implemented.
+Archived projects may be restored or permanently deleted.
+
+Deleted projects cannot be restored through application operations.
 
 ## Permissions
 
@@ -57,6 +66,7 @@ membership in the associated workspace.
 | Update active projects | Yes | Yes | Yes | No |
 | Archive projects | Yes | Yes | No | No |
 | Restore projects | Yes | Yes | No | No |
+| Permanently delete archived projects | Yes | No | No | No |
 
 Archived projects cannot be edited by any workspace role.
 
@@ -97,6 +107,47 @@ Restoration preserves the original project identifier and metadata.
 
 Restoring an already active project is an idempotent no-op.
 
+## Permanent Deletion
+
+Permanent deletion is a destructive and irreversible application
+operation.
+
+The following requirements must be satisfied:
+
+1. The request belongs to an authenticated user.
+2. The user has the owner role in the requested workspace.
+3. The project belongs to that workspace.
+4. The project is currently archived.
+5. The supplied confirmation slug exactly matches the project slug.
+
+The confirmation slug is case-sensitive and must not be normalized,
+trimmed or otherwise modified.
+
+Successful deletion:
+
+- Removes the project record and its metadata from PostgreSQL.
+- Removes the project from subsequent project list responses.
+- Makes the original project identifier unavailable.
+- Releases the reserved project slug.
+- Preserves existing audit events.
+- Records a `project.deleted` audit event.
+- Publishes a `project.deleted` workspace notification after commit.
+
+Administrators, members and viewers cannot permanently delete projects.
+
+A repeated deletion request for an already deleted project returns
+a not-found error.
+
+A request that conflicts with a concurrent project mutation may
+return a conflict error.
+
+Deleted projects cannot be restored.
+
+Creating a new project with the same slug creates a different
+project with a new identifier.
+
+Permanent deletion does not delete associated audit records.
+
 ## Slug Reservation
 
 Project slugs remain unique within their workspace.
@@ -108,6 +159,12 @@ archived project is rejected as a conflict.
 
 This ensures that an archived project can be restored without
 renaming its slug or resolving a naming conflict.
+
+A slug becomes available again after the corresponding project
+has been permanently deleted and the deletion transaction has
+successfully committed.
+
+If deletion is rolled back, the slug reservation is preserved.
 
 The same slug may be used in different workspaces.
 
@@ -124,6 +181,7 @@ Centrifuge RPC methods.
 | `project.update` | Update active project metadata. |
 | `project.archive` | Archive a project. |
 | `project.restore` | Restore a project. |
+| `project.delete` | Permanently delete an archived project. |
 
 ### Listing Projects
 
@@ -190,6 +248,52 @@ Archived project:
 These examples show only the lifecycle field. Actual project
 responses contain the remaining project metadata.
 
+### Delete Request
+
+The `project.delete` method uses the following request structure:
+
+```json
+{
+  "workspaceId": "<workspace-id>",
+  "projectId": "<project-id>",
+  "confirmationSlug": "my-project"
+}
+```
+
+All three fields are required.
+
+The confirmation slug must exactly match the current project slug.
+
+The actor identity and authorization are determined by the backend.
+
+A successful deletion returns:
+
+```json
+{
+  "workspaceId": "<workspace-id>",
+  "projectId": "<deleted-project-id>"
+}
+```
+
+The response contains the deleted resource identifiers rather than
+the previous project metadata.
+
+### Error Responses
+
+| Code | Description |
+| --- | --- |
+| `101` | Invalid or expired session. |
+| `103` | Insufficient permissions. |
+| `107` | Invalid request or incorrect deletion confirmation. |
+| `404` | Project not found within the requested workspace. |
+| `409` | Project lifecycle conflict or database constraint violation. |
+| `100` | Internal operation failure. |
+
+An active project cannot be permanently deleted and returns a
+conflict error.
+
+A failed request returns no successful project mutation result.
+
 ## Consistency
 
 Lifecycle mutations and their required audit events are persisted
@@ -210,6 +314,20 @@ No-op lifecycle requests do not:
 Archived projects are protected against metadata updates by backend
 state validation and conditional database mutations.
 
+Permanent deletion uses a conditional database mutation scoped to
+the project identifier, workspace identifier, project slug,
+modification timestamp and archival timestamp observed during
+the operation.
+
+This protects the deletion against concurrent changes between
+project validation and the database mutation.
+
+Concurrent deletion requests cannot both successfully remove the
+same project.
+
+Concurrent deletion and restoration cannot both successfully
+change the same archived project.
+
 Full client-provided resource version-based optimistic concurrency
 control is not currently implemented.
 
@@ -224,6 +342,7 @@ operations:
 | `project.updated` | Active project metadata changed successfully. |
 | `project.archived` | Project archived successfully. |
 | `project.restored` | Project restored successfully. |
+| `project.deleted` | Archived project permanently deleted successfully. |
 
 Audit events contain internal actor, workspace and project identifiers.
 
@@ -234,6 +353,10 @@ attempt can be correlated through the request ID.
 
 Rejected mutations and unchanged lifecycle requests do not generate
 successful lifecycle audit events.
+
+Previously recorded project audit events remain available after
+the project record has been permanently deleted, subject to future
+audit retention policies.
 
 See [Audit Logging](audit-logging.md) for additional information.
 
@@ -260,6 +383,12 @@ Supported lifecycle notifications:
 }
 ```
 
+```json
+{
+  "type": "project.deleted"
+}
+```
+
 Notifications contain the event type rather than complete project
 metadata.
 
@@ -271,6 +400,11 @@ This includes:
 - Active project lists.
 - Archived project lists.
 - Project detail queries.
+
+A deleted project is absent from subsequent project lists.
+
+A subsequent detail request for the deleted project returns a
+not-found error to authorized workspace members.
 
 Publication takes place only after a successful database commit.
 
@@ -300,14 +434,31 @@ confirmation dialogs.
 Archived project detail pages do not provide metadata editing
 controls.
 
-The lifecycle confirmation dialog detects observed changes to the
-project while open and prevents submission of an outdated
-confirmation.
+Only workspace owners may access the permanent deletion dialog
+for an archived project.
+
+The deletion dialog requires explicit entry of the exact project
+slug and explains the irreversible nature of the operation.
+
+The editing and lifecycle confirmation dialogs detect observed
+changes to project metadata or lifecycle state and prevent
+submission of outdated confirmations.
 
 Backend authorization and lifecycle validation remain authoritative.
 
 Successful local mutations invalidate relevant project queries
 without depending exclusively on realtime event delivery.
+
+The deletion mutation is managed at the project detail page level.
+
+Following a successful deletion response, the requesting client
+returns to the archived project list.
+
+Other subscribed clients invalidate their project queries and
+retrieve the updated authoritative state.
+
+If another client is displaying a deleted project, its subsequent
+detail request returns a not-found response.
 
 ## Testing
 
@@ -316,14 +467,23 @@ All automated lifecycle tests are implemented in Go.
 Integration coverage includes:
 
 - Role-based archival and restoration permissions.
+- Owner-only permanent deletion.
+- Rejection of active project deletion.
+- Exact slug confirmation.
 - Workspace and project ownership boundaries.
 - Active and archived project list filtering.
 - Retrieval of archived project metadata.
 - Rejection of archived project updates.
 - Workspace-scoped slug reservation.
+- Slug release after successful deletion.
+- Preservation of existing audit history after deletion.
 - Idempotent archival and restoration.
+- Rejection of repeated deletion and restoration of deleted projects.
 - Concurrent archival requests.
+- Concurrent deletion requests.
+- Concurrent deletion and restoration.
 - Transaction rollback on audit persistence failure.
+- Preservation of project metadata and slug reservation on rollback.
 - Request ID correlation.
 - Publication after successful commit.
 - Cross-node lifecycle event delivery.
@@ -335,26 +495,44 @@ Tests require dedicated PostgreSQL and Valkey test infrastructure.
 Configure the isolated integration-test environment described in
 [Local Development](development.md).
 
-Run the lifecycle RPC integration tests from the repository root:
+Run the project lifecycle service tests from the repository root:
+
+```bash
+go test -count=1 -v ./internal/modules/projects \
+  -run '^(TestProjectLifecycle|TestProjectDelete)$'
+```
+
+Run the lifecycle RPC integration tests:
 
 ```bash
 go test -count=1 -v ./internal/transport/rpc \
-  -run '^(TestProjectLifecycleRPC|TestDistributedProjectLifecycleEvents)$'
+  -run '^(TestProjectLifecycleRPC|TestDistributedProjectLifecycleEvents|TestProjectDeleteRPC|TestDistributedProjectDeletionEvents)$'
 ```
 
 ## Future Considerations
 
-Permanent project deletion is intentionally separate from archival.
-
-Future deletion operations must define authorization, dependency
-handling, confirmation requirements and audit behavior before
-destructive changes are introduced.
-
 Application builds, deployments, environments and runtime workload
 management are not currently implemented.
 
-Archival therefore does not currently stop workloads, remove
-containers or delete deployment resources.
+Project archival therefore does not currently stop workloads,
+remove containers or delete deployment resources.
 
-Future runtime features must explicitly define how project archival
-interacts with dependent resources and running workloads.
+Permanent deletion currently removes only the existing project
+record and its metadata.
+
+The current data model does not yet contain project-owned
+deployment or runtime resources.
+
+Future project-dependent resources must introduce explicit
+dependency rules before they are connected to the project
+deletion lifecycle.
+
+Destructive operations must not silently cascade into dependent
+deployment resources or running workloads.
+
+Future resource schemas must enforce appropriate deletion
+constraints, supported by backend validation and integration tests.
+
+The platform must explicitly define how archival, restoration
+and permanent deletion interact with environments, deployments,
+secrets, build artifacts and running workloads.

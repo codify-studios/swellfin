@@ -1,10 +1,12 @@
 import { useGetIdentity } from "@refinedev/core";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { State } from "centrifuge";
 import { ArchiveIcon, ArrowLeftIcon, FolderIcon, RefreshCwIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
+import { toast } from "sonner";
 
+import { DeleteProjectDialog } from "@/components/projects/delete-project-dialog";
 import { EditProjectDialog } from "@/components/projects/edit-project-dialog";
 import { ProjectLifecycleDialog } from "@/components/projects/project-lifecycle-dialog";
 import { Button } from "@/components/ui/button";
@@ -12,10 +14,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Identity } from "@/lib/auth";
 import {
+  deleteProject,
   getProject,
   getProjectErrorCode,
   projectDetailQueryKey,
+  projectQueryKey,
   projectsPath,
+  type DeleteProjectInput,
   type Project,
 } from "@/lib/projects";
 import { cn } from "@/lib/utils";
@@ -30,6 +35,12 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
 });
+
+type ProjectDetailsScreenProps = {
+  userId: string | undefined;
+  workspaceId: string | undefined;
+  projectId: string | undefined;
+};
 
 function isUUID(value: string | undefined): value is string {
   return typeof value === "string" && value !== NIL_UUID && UUID_PATTERN.test(value);
@@ -228,27 +239,22 @@ function ProjectDetails({ project, workspaceName }: { project: Project; workspac
   );
 }
 
-export default function ProjectDetailsPage() {
-  const params = useParams<{
-    workspaceId: string;
-    id: string;
-  }>();
+function ProjectDetailsScreen({ userId, workspaceId, projectId }: ProjectDetailsScreenProps) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
-  const workspaceId = params.workspaceId?.toLowerCase();
-  const projectId = params.id?.toLowerCase();
-
-  const { data: identity } = useGetIdentity<Identity>();
   const { client, connection } = useRealtime();
   const { status, workspaces } = useWorkspace();
 
-  const userId = identity?.id;
   const connected = connection === State.Connected;
 
   const validRoute = isUUID(workspaceId) && isUUID(projectId);
 
   const workspace = workspaces.find((item) => item.id === workspaceId);
 
-  const canManageLifecycle = workspace?.role === "owner" || workspace?.role === "admin";
+  const canDelete = workspace?.role === "owner";
+
+  const canManageLifecycle = canDelete || workspace?.role === "admin";
 
   const canEdit = canManageLifecycle || workspace?.role === "member";
 
@@ -282,7 +288,71 @@ export default function ProjectDetailsPage() {
     },
   });
 
+  const deletion = useMutation({
+    mutationFn: (input: DeleteProjectInput) => {
+      if (client.state !== State.Connected) {
+        throw new Error("Realtime connection unavailable.");
+      }
+
+      return deleteProject(client, input);
+    },
+
+    retry: false,
+
+    networkMode: "always",
+
+    onSuccess: (_result, input) => {
+      void queryClient.invalidateQueries({
+        queryKey: projectQueryKey(userId, input.workspaceId),
+      });
+
+      toast.success("Project permanently deleted.");
+    },
+
+    onError: (error, input) => {
+      void queryClient.invalidateQueries({
+        queryKey: projectQueryKey(userId, input.workspaceId),
+      });
+
+      const code = getProjectErrorCode(error);
+
+      if (code === undefined || code === 404) {
+        toast.error("Project deletion could not be confirmed.");
+      }
+    },
+  });
+
   const archived = typeof query.data?.archivedAt === "string";
+
+  const handleDelete = (confirmationSlug: string) => {
+    const project = query.data;
+
+    if (
+      !enabled ||
+      !canDelete ||
+      !project ||
+      project.archivedAt === null ||
+      query.isError ||
+      query.isFetching ||
+      deletion.isPending ||
+      confirmationSlug !== project.slug
+    ) {
+      return;
+    }
+
+    deletion.mutate(
+      {
+        workspaceId: project.workspaceId,
+        projectId: project.id,
+        confirmationSlug,
+      },
+      {
+        onSuccess: (result) => {
+          void navigate(projectsPath(result.workspaceId, true), { replace: true });
+        },
+      },
+    );
+  };
 
   let content: ReactNode;
 
@@ -298,6 +368,8 @@ export default function ProjectDetailsPage() {
     content = (
       <ProjectDetailMessage message="You do not have permission to access this workspace." error />
     );
+  } else if (deletion.isPending && query.isError) {
+    content = <ProjectDetailMessage message="Deleting project..." />;
   } else if (query.isError) {
     content = <ProjectDetailMessage message={projectErrorMessage(query.error)} error />;
   } else if (query.isPending || !query.data) {
@@ -314,6 +386,7 @@ export default function ProjectDetailsPage() {
           className="inline-flex items-center gap-2 rounded-sm text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ArrowLeftIcon className="size-4" />
+
           {archived ? "Back to archived projects" : "Back to projects"}
         </Link>
 
@@ -328,7 +401,7 @@ export default function ProjectDetailsPage() {
                 key={`${userId}:${workspaceId}:${projectId}`}
                 userId={userId}
                 project={query.data}
-                refreshing={query.isFetching}
+                refreshing={query.isFetching || deletion.isPending}
               />
             )}
 
@@ -337,14 +410,30 @@ export default function ProjectDetailsPage() {
               key={`${userId}:${workspaceId}:${projectId}:lifecycle`}
               userId={userId}
               project={query.data}
-              refreshing={query.isFetching}
+              refreshing={query.isFetching || deletion.isPending}
             />
           )}
+
+          {enabled &&
+            canDelete &&
+            query.data &&
+            query.data.archivedAt !== null &&
+            (!query.isError || deletion.isPending) && (
+              <DeleteProjectDialog
+                key={`${userId}:${workspaceId}:${projectId}:delete`}
+                project={query.data}
+                refreshing={query.isFetching || query.isError}
+                pending={deletion.isPending}
+                error={deletion.error}
+                onConfirm={handleDelete}
+                onReset={deletion.reset}
+              />
+            )}
 
           <Button
             variant="outline"
             size="sm"
-            disabled={!enabled || query.isFetching}
+            disabled={!enabled || query.isFetching || deletion.isPending}
             onClick={() => {
               void query.refetch();
             }}
@@ -358,5 +447,28 @@ export default function ProjectDetailsPage() {
 
       {content}
     </section>
+  );
+}
+
+export default function ProjectDetailsPage() {
+  const params = useParams<{
+    workspaceId: string;
+    id: string;
+  }>();
+
+  const workspaceId = params.workspaceId?.toLowerCase();
+  const projectId = params.id?.toLowerCase();
+
+  const { data: identity } = useGetIdentity<Identity>();
+
+  const userId = identity?.id;
+
+  return (
+    <ProjectDetailsScreen
+      key={`${userId}:${workspaceId}:${projectId}`}
+      userId={userId}
+      workspaceId={workspaceId}
+      projectId={projectId}
+    />
   );
 }

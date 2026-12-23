@@ -27,6 +27,15 @@ export type ProjectLifecycleInput = {
   projectId: string;
 };
 
+export type DeleteProjectInput = ProjectLifecycleInput & {
+  confirmationSlug: string;
+};
+
+export type DeleteProjectResult = {
+  workspaceId: string;
+  projectId: string;
+};
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -215,4 +224,30 @@ export function archiveProject(client: Centrifuge, input: ProjectLifecycleInput)
 
 export function restoreProject(client: Centrifuge, input: ProjectLifecycleInput): Promise<Project> {
   return changeProjectLifecycle(client, input, false);
+}
+
+export async function deleteProject(
+  client: Centrifuge,
+  input: DeleteProjectInput,
+): Promise<DeleteProjectResult> {
+  const response = await client.rpc("project.delete", {
+    workspaceId: input.workspaceId,
+    projectId: input.projectId,
+    confirmationSlug: input.confirmationSlug,
+  });
+
+  const data: unknown = response.data;
+
+  if (
+    !isRecord(data) ||
+    data.workspaceId !== input.workspaceId ||
+    data.projectId !== input.projectId
+  ) {
+    throw new Error("Invalid project deletion response.");
+  }
+
+  return {
+    workspaceId: input.workspaceId,
+    projectId: input.projectId,
+  };
 }

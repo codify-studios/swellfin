@@ -16,6 +16,7 @@ const (
 	EventProjectUpdated  WorkspaceEventType = "project.updated"
 	EventProjectArchived WorkspaceEventType = "project.archived"
 	EventProjectRestored WorkspaceEventType = "project.restored"
+	EventProjectDeleted  WorkspaceEventType = "project.deleted"
 )
 
 var ErrUnsupportedWorkspaceEvent = errors.New(
@@ -48,7 +49,8 @@ func (p *Publisher) PublishWorkspaceEvent(
 	case EventProjectCreated,
 		EventProjectUpdated,
 		EventProjectArchived,
-		EventProjectRestored:
+		EventProjectRestored,
+		EventProjectDeleted:
 
 	default:
 		return ErrUnsupportedWorkspaceEvent

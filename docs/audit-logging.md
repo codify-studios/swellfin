@@ -19,6 +19,7 @@ operational structured logs.
 | `project.updated` | User | Project | Workspace |
 | `project.archived` | User | Project | Workspace |
 | `project.restored` | User | Project | Workspace |
+| `project.deleted` | User | Project | Workspace |
 
 Workspace membership changes and additional administrative
 operations must introduce corresponding audit events alongside
@@ -41,6 +42,9 @@ An audit event contains:
 
 Audit event creation is controlled exclusively by the backend.
 
+Audit events store internal resource identifiers independently
+of the lifecycle of the corresponding application resource.
+
 ## Request Correlation
 
 HTTP and RPC requests receive server-generated request IDs.
@@ -59,8 +63,8 @@ the same request ID.
 ### Database Operations
 
 Operations such as initial setup, project creation, project
-updates, archival and restoration persist their audit events
-within the same database transaction.
+updates, archival, restoration and permanent deletion persist
+their audit events within the same database transaction.
 
 If audit persistence fails, the operation must be rolled back.
 
@@ -87,11 +91,19 @@ Project restoration records a `project.restored` audit event.
 Project archival and restoration require an existing workspace
 membership with the owner or admin role.
 
+Permanent project deletion records a `project.deleted` audit event.
+
+Permanent deletion requires the owner role, an archived project
+and successful confirmation of the project slug.
+
 Project mutation audit events contain the authenticated actor,
 workspace and project identifiers.
 
 Previous and updated metadata values are not included in
 the audit event.
+
+The deletion confirmation slug is not persisted as part of the
+audit event.
 
 Updates that do not change normalized project metadata are
 treated as no-op operations.
@@ -109,6 +121,26 @@ Archived projects cannot be edited until they are restored.
 
 Reading active or archived project lists and project details
 does not create audit events.
+
+### Project Deletion and Audit History
+
+Permanent project deletion removes the project record, not its
+existing audit history.
+
+The deletion audit event is persisted within the same transaction
+that removes the project.
+
+If audit persistence fails, the project deletion is rolled back.
+
+A project may retain historical audit events after its database
+record no longer exists.
+
+Reusing a deleted project's slug creates a new project identifier.
+The previous project's audit events remain associated with the
+original resource identifier.
+
+Repeated deletion requests cannot create additional successful
+deletion audit events.
 
 See [Project Lifecycle](project-lifecycle.md) for lifecycle
 rules, permissions and state transitions.
@@ -180,6 +212,10 @@ The intended access policy for future audit interfaces is:
 Authorization and workspace isolation must be enforced by
 the backend.
 
+Future audit interfaces must support historical resource
+identifiers even when the corresponding resource has been
+deleted.
+
 ## Retention
 
 The proposed default retention period is 90 days.
@@ -193,8 +229,8 @@ implemented.
 Until retention management is available, audit events remain
 stored in PostgreSQL.
 
-Project archival and restoration do not delete existing
-audit events.
+Project archival, restoration and permanent deletion do not
+delete existing audit events.
 
 ## Integrity
 
@@ -219,12 +255,17 @@ Audit functionality is covered by Go unit and integration tests:
 - Transactional project update auditing
 - Transactional project archival auditing
 - Transactional project restoration auditing
+- Transactional permanent project deletion auditing
+- Preservation of audit history after project deletion
 - Transaction rollback on audit persistence failure
 - Workspace isolation
 - Absence of successful audit events for rejected mutations
 - Absence of audit events for unchanged project metadata
 - Absence of duplicate audit events for unchanged lifecycle states
 - Concurrent project archival
+- Concurrent project deletion
+- Concurrent project deletion and restoration
 - Audit persistence before realtime publication
+- Correlation of project deletion, audit and publication logs
 
 Integration tests must use an isolated test database.

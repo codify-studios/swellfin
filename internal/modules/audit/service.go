@@ -73,7 +73,8 @@ func validateEvent(event Event) error {
 	case ActionProjectCreated,
 		ActionProjectUpdated,
 		ActionProjectArchived,
-		ActionProjectRestored:
+		ActionProjectRestored,
+		ActionProjectDeleted:
 
 		if event.ActorType != auditevent.ActorTypeUser ||
 			event.ActorID == uuid.Nil ||

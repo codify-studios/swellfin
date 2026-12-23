@@ -37,7 +37,8 @@ func (r *Router) handleRPC(
 		"project.create",
 		"project.update",
 		"project.archive",
-		"project.restore":
+		"project.restore",
+		"project.delete":
 
 		method = event.Method
 	}
@@ -158,6 +159,13 @@ func (r *Router) handleRPC(
 			userID,
 			event.Data,
 			false,
+		)
+
+	case "project.delete":
+		return r.deleteProject(
+			ctx,
+			userID,
+			event.Data,
 		)
 
 	default:
