@@ -4,7 +4,7 @@ swellfin is an open-source, self-hostable application delivery and operations pl
 
 > Status: early development. This roadmap describes intended functionality, not a guarantee of delivery dates or production readiness.
 
-[Repository](https://github.com/codify-studios/swellfin) · [Issues](https://github.com/codify-studios/swellfin/issues) · [Milestones](https://github.com/codify-studios/swellfin/milestones)
+[Repository](https://github.com/codify-studios/swellfin) · [Issues](https://github.com/codify-studios/swellfin/issues) · [Milestones](https://github.com/codify-studios/swellfin/milestones) · [Architecture](docs/architecture.md)
 
 ## Foundation — implemented
 
@@ -35,7 +35,7 @@ Dockerfile and Compose support are mandatory initial-release requirements. Railp
 
 The following nine milestones are ordered by implementation dependencies and release priorities. Documentation, testing and security work can continue in parallel.
 
-Checkboxes describe the currently known implementation progress. GitHub Issues remain authoritative for issue state and detailed acceptance criteria. Additional work items will receive issue links when they are created.
+Checkboxes describe the currently known implementation progress. GitHub Issues remain authoritative for issue state and detailed acceptance criteria. Issue links and checkboxes reflect the latest roadmap synchronization.
 
 ### 1. Foundation & Hardening
 
@@ -59,7 +59,7 @@ Checkboxes describe the currently known implementation progress. GitHub Issues r
 - [x] [Implement project detail RPC and UI (#5)](https://github.com/codify-studios/swellfin/issues/5)
 - [x] [Implement project editing (#6)](https://github.com/codify-studios/swellfin/issues/6)
 - [x] [Implement project archival (#7)](https://github.com/codify-studios/swellfin/issues/7)
-- [x] Implement safe permanent project deletion.
+- [x] Implement safe permanent project deletion. Tracking:  [#26](https://github.com/codify-studios/swellfin/issues/26) (closed), [#29](https://github.com/codify-studios/swellfin/issues/29) (closed).
 
 **Outcome:** authorized users can inspect, update, archive, restore and permanently delete eligible projects through a consistent UI and RPC interface.
 
@@ -78,11 +78,11 @@ Checkboxes describe the currently known implementation progress. GitHub Issues r
   - Versioned envelope encryption, scoped credentials, key rotation and secret redaction.
   - Crypto agility and a post-quantum migration strategy, including hybrid TLS where supported.
   - Evaluate optional external key management through OpenBao.
-- [ ] Introduce durable River jobs and worker execution.
-- [ ] Implement secure deployment agent enrollment and protocol.
+- [ ] [Introduce durable River jobs and worker execution (#34)](https://github.com/codify-studios/swellfin/issues/34)
+- [ ] [Implement secure deployment agent enrollment and protocol (#35)](https://github.com/codify-studios/swellfin/issues/35)
   - Outbound authenticated connectivity, single-use enrollment tokens, rotating machine credentials and revocation.
   - Typed provider operations instead of unrestricted remote shell execution.
-- [ ] Persist target health history and Docker/Podman capability probes.
+- [ ] [Persist target health history and Docker/Podman capability probes (#36)](https://github.com/codify-studios/swellfin/issues/36)
   - Detect engine versions, Compose provider capabilities, platform architecture, storage, networking, registry access and runtime health.
   - Persist snapshots, meaningful changes and stale/unknown status.
   - Report incompatibilities before attempting a deployment.
@@ -97,27 +97,27 @@ Checkboxes describe the currently known implementation progress. GitHub Issues r
 
 - [ ] [Add first Git provider integration (#10)](https://github.com/codify-studios/swellfin/issues/10)
   - Start with GitHub App integration and a provider-independent Git interface.
-- [ ] Add persistent workspace notifications and actionable change history.
-- [ ] Implement signed Git change detection and source revision history.
+- [ ] [Add persistent workspace notifications and actionable change history (#37)](https://github.com/codify-studios/swellfin/issues/37)
+- [ ] [Implement signed Git change detection and source revision history (#38)](https://github.com/codify-studios/swellfin/issues/38)
   - Deduplicate authenticated webhook deliveries.
   - Detect relevant repository and monorepo build-context changes.
   - Notify users about changes and offer an explicit Build now action.
-- [ ] Add OCI registries, artifact inventory and prebuilt image import.
+- [ ] [Add OCI registries, artifact inventory and prebuilt image import (#39)](https://github.com/codify-studios/swellfin/issues/39)
   - Support existing OCI registries and evaluate optional self-hosted Zot.
   - Resolve image references to immutable digests and record platform compatibility.
-- [ ] Isolate standalone BuildKit workers and build execution.
+- [ ] [Isolate standalone BuildKit workers and build execution (#40)](https://github.com/codify-studios/swellfin/issues/40)
 - [ ] [Implement OCI build pipeline (#12)](https://github.com/codify-studios/swellfin/issues/12)
   - Support native Dockerfile and Containerfile builds.
   - Use standalone BuildKit without requiring Docker Engine, Podman or Docker Buildx in the central build path.
   - Persist build history, progress, cancellations, image digests and source revisions.
-- [ ] Support multi-service Compose source builds and artifact sets.
+- [ ] [Support multi-service Compose source builds and artifact sets (#41)](https://github.com/codify-studios/swellfin/issues/41)
   - Build services centrally and resolve image-only services to immutable OCI digests.
   - Respect supported Compose build configuration, profiles and service topology.
   - Present clear validation errors for unsupported or incompatible features.
-- [ ] Add Railpack automatic source builds.
+- [ ] [Add Railpack automatic source builds (#42)](https://github.com/codify-studios/swellfin/issues/42)
   - Use the generated Railpack plan and corresponding BuildKit frontend.
   - Preserve Dockerfile, Containerfile and Compose as independent, first-class source modes.
-- [ ] Add artifact SBOMs, provenance, image scanning and signing.
+- [ ] [Add artifact SBOMs, provenance, image scanning and signing (#43)](https://github.com/codify-studios/swellfin/issues/43)
   - Evaluate SPDX or CycloneDX, in-toto/SLSA, Trivy and Sigstore Cosign.
 
 #### Supported build inputs
@@ -145,15 +145,15 @@ All source modes follow the same digest-based OCI artifact contract. Users expli
   - Perform capability checks before deployment.
   - Persist desired and observed revisions, readiness and failure states.
   - Reconcile interrupted operations and support rollback to a previous compatible revision.
-- [ ] Deploy and roll back Compose workloads on Docker and Podman.
+- [ ] [Deploy and roll back Compose workloads on Docker and Podman (#44)](https://github.com/codify-studios/swellfin/issues/44)
   - Deploy digest-pinned images without implicitly building on the target.
   - Preserve supported service dependencies, networks, volumes and health checks.
 - [ ] [Add runtime workload management (#14)](https://github.com/codify-studios/swellfin/issues/14)
   - Inspect workloads and execute supported start, stop and restart operations.
   - Detect runtime drift and distinguish intended from observed state.
-- [ ] Implement optional Traefik routing and managed TLS.
+- [ ] [Implement optional Traefik routing and managed TLS (#45)](https://github.com/codify-studios/swellfin/issues/45)
   - Domain configuration, private services, certificate management and compatibility with existing routing.
-- [ ] Implement notification, automatic build and deployment approval policies.
+- [ ] [Implement notification, automatic build and deployment approval policies (#46)](https://github.com/codify-studios/swellfin/issues/46)
   - Manual delivery and notification-first defaults.
   - Explicit opt-in automatic builds and deployments.
   - Environment-specific approvals and immutable artifact promotion.
@@ -188,15 +188,15 @@ All source modes follow the same digest-based OCI artifact contract. Users expli
 
 **Goal:** extend the common delivery model to Kubernetes without requiring users to abandon their existing GitOps workflows.
 
-- [ ] Implement Kubernetes and K3s deployment targets.
+- [ ] [Implement Kubernetes and K3s deployment targets (#47)](https://github.com/codify-studios/swellfin/issues/47)
   - Scoped cluster connectivity and RBAC, capability discovery and declarative native deployment mode.
   - Observe workload readiness and support existing Gateway API or Ingress infrastructure.
-- [ ] Add optional Flux GitOps delivery integration.
+- [ ] [Add optional Flux GitOps delivery integration (#48)](https://github.com/codify-studios/swellfin/issues/48)
   - Connect existing Flux installations or offer guided, explicitly authorized bootstrap.
   - Promote immutable image digests through Git commits or pull requests.
   - Observe reconciliation, applied revisions and workload readiness.
   - Prevent conflicting ownership between direct API deployment and GitOps controllers.
-- [ ] Integrate Cloud Native Buildpacks with Kubernetes.
+- [ ] [Integrate Cloud Native Buildpacks with Kubernetes (#49)](https://github.com/codify-studios/swellfin/issues/49)
   - Evaluate kpack as a cluster-native build provider.
   - Preserve the same OCI artifact, provenance and delivery contracts.
   - Avoid duplicate automation triggers.
@@ -209,8 +209,8 @@ All source modes follow the same digest-based OCI artifact contract. Users expli
 
 **Goal:** allow users to connect existing application delivery platforms through their native authenticated APIs.
 
-- [ ] Integrate Dokploy deployment targets.
-- [ ] Integrate Coolify deployment targets.
+- [ ] [Integrate Dokploy deployment targets (#50)](https://github.com/codify-studios/swellfin/issues/50)
+- [ ] [Integrate Coolify deployment targets (#51)](https://github.com/codify-studios/swellfin/issues/51)
 
 Each integration must verify credentials, supported API versions, artifact-based deployment, runtime status, logs and rollback capabilities. The platform must clearly report unsupported operations and avoid overriding provider-managed routing or workloads.
 
@@ -222,9 +222,9 @@ Each integration must verify credentials, supported API versions, artifact-based
 
 **Goal:** expand runtime and execution options after the core platform is stable.
 
-- [ ] Evaluate and integrate CapRover deployment targets.
-- [ ] Evaluate and integrate Nomad deployment targets.
-- [ ] Evaluate stronger multi-tenant build and execution isolation.
+- [ ] [Evaluate and integrate CapRover deployment targets (#52)](https://github.com/codify-studios/swellfin/issues/52)
+- [ ] [Evaluate and integrate Nomad deployment targets (#53)](https://github.com/codify-studios/swellfin/issues/53)
+- [ ] [Evaluate stronger multi-tenant build and execution isolation (#54)](https://github.com/codify-studios/swellfin/issues/54)
   - Dedicated workers and stronger sandbox or VM boundaries.
   - Workspace-level quotas and verified cache, filesystem and network isolation.
 
