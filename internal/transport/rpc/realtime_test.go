@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/auth"
+	"github.com/codify-studios/swellfin/internal/modules/environments"
 	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
@@ -164,6 +165,7 @@ func TestRealtimeRPC(t *testing.T) {
 		sessions,
 		workspaceService,
 		projectService,
+		environments.NewService(client, workspaceService),
 	)
 
 	publisher := &recordingWorkspacePublisher{}

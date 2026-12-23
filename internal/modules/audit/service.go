@@ -76,14 +76,28 @@ func validateEvent(event Event) error {
 		ActionProjectRestored,
 		ActionProjectDeleted:
 
-		if event.ActorType != auditevent.ActorTypeUser ||
-			event.ActorID == uuid.Nil ||
-			event.WorkspaceID == uuid.Nil ||
-			event.ResourceType != ResourceProject ||
-			event.ResourceID == uuid.Nil ||
-			event.Outcome != auditevent.OutcomeSuccess {
+		if !validWorkspaceResourceEvent(
+			event,
+			ResourceProject,
+		) {
 			return fmt.Errorf(
 				"%w: invalid project event",
+				ErrInvalidEvent,
+			)
+		}
+
+	case ActionEnvironmentCreated,
+		ActionEnvironmentUpdated,
+		ActionEnvironmentArchived,
+		ActionEnvironmentRestored,
+		ActionEnvironmentDeleted:
+
+		if !validWorkspaceResourceEvent(
+			event,
+			ResourceEnvironment,
+		) {
+			return fmt.Errorf(
+				"%w: invalid environment event",
 				ErrInvalidEvent,
 			)
 		}
@@ -124,4 +138,16 @@ func validateEvent(event Event) error {
 	}
 
 	return nil
+}
+
+func validWorkspaceResourceEvent(
+	event Event,
+	resourceType ResourceType,
+) bool {
+	return event.ActorType == auditevent.ActorTypeUser &&
+		event.ActorID != uuid.Nil &&
+		event.WorkspaceID != uuid.Nil &&
+		event.ResourceType == resourceType &&
+		event.ResourceID != uuid.Nil &&
+		event.Outcome == auditevent.OutcomeSuccess
 }

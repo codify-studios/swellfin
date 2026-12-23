@@ -39,7 +39,7 @@ function getErrorMessage(error: unknown): string {
       return "This project could not be found.";
 
     case 409:
-      return "The project must be archived and unchanged before deletion. Refresh before retrying.";
+      return "The project must be archived, unchanged and contain no environments before deletion. Restore the project to remove any remaining environments.";
 
     default:
       return "Could not confirm project deletion. Refresh the project before retrying.";
@@ -146,7 +146,8 @@ export function DeleteProjectDialog({
 
           <p className="text-sm leading-relaxed text-muted-foreground">
             The project and its metadata will be permanently deleted. Its reserved slug will become
-            available again. Existing audit events will be retained.
+            available again. Existing audit events will be retained. All environments must be
+            permanently deleted first.
           </p>
 
           <div className="space-y-2">

@@ -11,6 +11,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/config"
 	"github.com/codify-studios/swellfin/internal/modules/audit"
 	"github.com/codify-studios/swellfin/internal/modules/auth"
+	"github.com/codify-studios/swellfin/internal/modules/environments"
 	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/cache"
@@ -90,12 +91,21 @@ func RunServer(ctx context.Context, cfg config.Config) error {
 
 	slog.Info("project service initialized")
 
+	// Environments
+	environmentService := environments.NewService(
+		store.Client,
+		workspaceService,
+	)
+
+	slog.Info("environment service initialized")
+
 	// RPC Router
 	rpcRouter := rpc.NewRouter(
 		authService,
 		sessionManager,
 		workspaceService,
 		projectService,
+		environmentService,
 	)
 
 	// Centrifuge
@@ -117,8 +127,7 @@ func RunServer(ctx context.Context, cfg config.Config) error {
 		if err := realtimeService.Close(shutdownCtx); err != nil {
 			slog.Error(
 				"centrifuge shutdown failed",
-				"error",
-				err,
+				"error", err,
 			)
 		}
 	}()

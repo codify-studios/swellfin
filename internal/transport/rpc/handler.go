@@ -38,7 +38,14 @@ func (r *Router) handleRPC(
 		"project.update",
 		"project.archive",
 		"project.restore",
-		"project.delete":
+		"project.delete",
+		"environment.list",
+		"environment.get",
+		"environment.create",
+		"environment.update",
+		"environment.archive",
+		"environment.restore",
+		"environment.delete":
 
 		method = event.Method
 	}
@@ -66,10 +73,12 @@ func (r *Router) handleRPC(
 		case errors.Is(err, centrifuge.ErrorMethodNotFound):
 			status = "method_not_found"
 
-		case errors.Is(err, errProjectNotFound):
+		case errors.Is(err, errProjectNotFound),
+			errors.Is(err, errEnvironmentNotFound):
 			status = "not_found"
 
-		case errors.Is(err, errProjectConflict):
+		case errors.Is(err, errProjectConflict),
+			errors.Is(err, errEnvironmentConflict):
 			status = "conflict"
 
 		case err != nil:
@@ -163,6 +172,57 @@ func (r *Router) handleRPC(
 
 	case "project.delete":
 		return r.deleteProject(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "environment.list":
+		return r.listEnvironments(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "environment.get":
+		return r.getEnvironment(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "environment.create":
+		return r.createEnvironment(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "environment.update":
+		return r.updateEnvironment(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "environment.archive":
+		return r.setEnvironmentArchived(
+			ctx,
+			userID,
+			event.Data,
+			true,
+		)
+
+	case "environment.restore":
+		return r.setEnvironmentArchived(
+			ctx,
+			userID,
+			event.Data,
+			false,
+		)
+
+	case "environment.delete":
+		return r.deleteEnvironment(
 			ctx,
 			userID,
 			event.Data,

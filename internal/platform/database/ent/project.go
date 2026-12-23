@@ -43,9 +43,11 @@ type Project struct {
 type ProjectEdges struct {
 	// Workspace holds the value of the workspace edge.
 	Workspace *Workspace `json:"workspace,omitempty"`
+	// Environments holds the value of the environments edge.
+	Environments []*Environment `json:"environments,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes [2]bool
 }
 
 // WorkspaceOrErr returns the Workspace value or an error if the edge
@@ -57,6 +59,15 @@ func (e ProjectEdges) WorkspaceOrErr() (*Workspace, error) {
 		return nil, &NotFoundError{label: workspace.Label}
 	}
 	return nil, &NotLoadedError{edge: "workspace"}
+}
+
+// EnvironmentsOrErr returns the Environments value or an error if the edge
+// was not loaded in eager-loading.
+func (e ProjectEdges) EnvironmentsOrErr() ([]*Environment, error) {
+	if e.loadedTypes[1] {
+		return e.Environments, nil
+	}
+	return nil, &NotLoadedError{edge: "environments"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -150,6 +161,11 @@ func (_m *Project) Value(name string) (ent.Value, error) {
 // QueryWorkspace queries the "workspace" edge of the Project entity.
 func (_m *Project) QueryWorkspace() *WorkspaceQuery {
 	return NewProjectClient(_m.config).QueryWorkspace(_m)
+}
+
+// QueryEnvironments queries the "environments" edge of the Project entity.
+func (_m *Project) QueryEnvironments() *EnvironmentQuery {
+	return NewProjectClient(_m.config).QueryEnvironments(_m)
 }
 
 // Update returns a builder for updating this Project.

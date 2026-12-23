@@ -18,6 +18,7 @@ import (
 	centrifugeclient "github.com/centrifugal/centrifuge-go"
 
 	"github.com/codify-studios/swellfin/internal/modules/auth"
+	"github.com/codify-studios/swellfin/internal/modules/environments"
 	"github.com/codify-studios/swellfin/internal/modules/projects"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
@@ -106,6 +107,7 @@ func TestWebSocketProjectEvents(t *testing.T) {
 		sessions,
 		workspaceService,
 		projectService,
+		environments.NewService(client, workspaceService),
 	)
 
 	node, err := centrifuge.New(centrifuge.Config{})

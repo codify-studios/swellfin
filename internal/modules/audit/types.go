@@ -14,16 +14,24 @@ const (
 	ActionProjectArchived Action = "project.archived"
 	ActionProjectRestored Action = "project.restored"
 	ActionProjectDeleted  Action = "project.deleted"
-	ActionAuthLogin       Action = "auth.login"
-	ActionAuthLogout      Action = "auth.logout"
-	ActionSetupCompleted  Action = "setup.completed"
+
+	ActionEnvironmentCreated  Action = "environment.created"
+	ActionEnvironmentUpdated  Action = "environment.updated"
+	ActionEnvironmentArchived Action = "environment.archived"
+	ActionEnvironmentRestored Action = "environment.restored"
+	ActionEnvironmentDeleted  Action = "environment.deleted"
+
+	ActionAuthLogin      Action = "auth.login"
+	ActionAuthLogout     Action = "auth.logout"
+	ActionSetupCompleted Action = "setup.completed"
 )
 
 type ResourceType string
 
 const (
-	ResourceProject ResourceType = "project"
-	ResourceUser    ResourceType = "user"
+	ResourceProject     ResourceType = "project"
+	ResourceEnvironment ResourceType = "environment"
+	ResourceUser        ResourceType = "user"
 )
 
 type Event struct {

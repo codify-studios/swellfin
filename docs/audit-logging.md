@@ -20,6 +20,11 @@ operational structured logs.
 | `project.archived` | User | Project | Workspace |
 | `project.restored` | User | Project | Workspace |
 | `project.deleted` | User | Project | Workspace |
+| `environment.created` | User | Environment | Workspace |
+| `environment.updated` | User | Environment | Workspace |
+| `environment.archived` | User | Environment | Workspace |
+| `environment.restored` | User | Environment | Workspace |
+| `environment.deleted` | User | Environment | Workspace |
 
 Workspace membership changes and additional administrative
 operations must introduce corresponding audit events alongside
@@ -62,9 +67,8 @@ the same request ID.
 
 ### Database Operations
 
-Operations such as initial setup, project creation, project
-updates, archival, restoration and permanent deletion persist
-their audit events within the same database transaction.
+Initial setup and project and environment mutations persist
+their required audit events within the same database transaction.
 
 If audit persistence fails, the operation must be rolled back.
 
@@ -94,7 +98,8 @@ membership with the owner or admin role.
 Permanent project deletion records a `project.deleted` audit event.
 
 Permanent deletion requires the owner role, an archived project
-and successful confirmation of the project slug.
+and successful confirmation of the project slug. Projects must
+not contain any active or archived environments.
 
 Project mutation audit events contain the authenticated actor,
 workspace and project identifiers.
@@ -144,6 +149,32 @@ deletion audit events.
 
 See [Project Lifecycle](project-lifecycle.md) for lifecycle
 rules, permissions and state transitions.
+
+### Environment Management
+
+Environment mutations record the corresponding `environment.created`,
+`environment.updated`, `environment.archived`, `environment.restored`
+or `environment.deleted` audit event within the mutation transaction.
+
+Audit events use resource type `environment` and contain the
+authenticated actor, workspace and environment identifiers. They
+do not store the parent project identifier, metadata values or
+deletion confirmation slug.
+
+Creation and updates require the owner, admin or member role.
+Archival and restoration require the owner or admin role. Permanent
+deletion requires the owner role, an archived environment and exact
+slug confirmation. All environment mutations require an active parent
+project.
+
+Reads, rejected mutations and unchanged metadata or lifecycle states
+do not create successful audit events. Audit persistence failure rolls
+back the corresponding mutation.
+
+Permanent environment deletion preserves existing audit history.
+Reusing a deleted environment's slug creates a new resource identifier.
+
+See [Environment Lifecycle](environment-lifecycle.md) for details.
 
 ### Authentication
 
@@ -229,8 +260,8 @@ implemented.
 Until retention management is available, audit events remain
 stored in PostgreSQL.
 
-Project archival, restoration and permanent deletion do not
-delete existing audit events.
+Project and environment archival, restoration and permanent
+deletion do not delete existing audit events.
 
 ## Integrity
 
@@ -267,5 +298,8 @@ Audit functionality is covered by Go unit and integration tests:
 - Concurrent project deletion and restoration
 - Audit persistence before realtime publication
 - Correlation of project deletion, audit and publication logs
+- Transactional environment mutation auditing and rollback
+- Preservation of environment audit history after deletion
+- Environment authorization, no-op behavior and request correlation
 
 Integration tests must use an isolated test database.
