@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/schema"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
@@ -64,6 +65,64 @@ func init() {
 	auditeventDescID := auditeventFields[0].Descriptor()
 	// auditevent.DefaultID holds the default value on creation for the id field.
 	auditevent.DefaultID = auditeventDescID.Default.(func() uuid.UUID)
+	environmentFields := schema.Environment{}.Fields()
+	_ = environmentFields
+	// environmentDescName is the schema descriptor for name field.
+	environmentDescName := environmentFields[2].Descriptor()
+	// environment.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	environment.NameValidator = func() func(string) error {
+		validators := environmentDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// environmentDescSlug is the schema descriptor for slug field.
+	environmentDescSlug := environmentFields[3].Descriptor()
+	// environment.SlugValidator is a validator for the "slug" field. It is called by the builders before save.
+	environment.SlugValidator = func() func(string) error {
+		validators := environmentDescSlug.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(slug string) error {
+			for _, fn := range fns {
+				if err := fn(slug); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// environmentDescDescription is the schema descriptor for description field.
+	environmentDescDescription := environmentFields[4].Descriptor()
+	// environment.DefaultDescription holds the default value on creation for the description field.
+	environment.DefaultDescription = environmentDescDescription.Default.(string)
+	// environment.DescriptionValidator is a validator for the "description" field. It is called by the builders before save.
+	environment.DescriptionValidator = environmentDescDescription.Validators[0].(func(string) error)
+	// environmentDescCreatedAt is the schema descriptor for created_at field.
+	environmentDescCreatedAt := environmentFields[5].Descriptor()
+	// environment.DefaultCreatedAt holds the default value on creation for the created_at field.
+	environment.DefaultCreatedAt = environmentDescCreatedAt.Default.(func() time.Time)
+	// environmentDescUpdatedAt is the schema descriptor for updated_at field.
+	environmentDescUpdatedAt := environmentFields[6].Descriptor()
+	// environment.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	environment.DefaultUpdatedAt = environmentDescUpdatedAt.Default.(func() time.Time)
+	// environment.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	environment.UpdateDefaultUpdatedAt = environmentDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// environmentDescID is the schema descriptor for id field.
+	environmentDescID := environmentFields[0].Descriptor()
+	// environment.DefaultID holds the default value on creation for the id field.
+	environment.DefaultID = environmentDescID.Default.(func() uuid.UUID)
 	projectFields := schema.Project{}.Fields()
 	_ = projectFields
 	// projectDescName is the schema descriptor for name field.

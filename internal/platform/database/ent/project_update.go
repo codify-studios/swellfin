@@ -11,8 +11,10 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
+	"github.com/google/uuid"
 )
 
 // ProjectUpdate is the builder for updating Project entities.
@@ -96,9 +98,45 @@ func (_u *ProjectUpdate) ClearArchivedAt() *ProjectUpdate {
 	return _u
 }
 
+// AddEnvironmentIDs adds the "environments" edge to the Environment entity by IDs.
+func (_u *ProjectUpdate) AddEnvironmentIDs(ids ...uuid.UUID) *ProjectUpdate {
+	_u.mutation.AddEnvironmentIDs(ids...)
+	return _u
+}
+
+// AddEnvironments adds the "environments" edges to the Environment entity.
+func (_u *ProjectUpdate) AddEnvironments(v ...*Environment) *ProjectUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddEnvironmentIDs(ids...)
+}
+
 // Mutation returns the ProjectMutation object of the builder.
 func (_u *ProjectUpdate) Mutation() *ProjectMutation {
 	return _u.mutation
+}
+
+// ClearEnvironments clears all "environments" edges to the Environment entity.
+func (_u *ProjectUpdate) ClearEnvironments() *ProjectUpdate {
+	_u.mutation.ClearEnvironments()
+	return _u
+}
+
+// RemoveEnvironmentIDs removes the "environments" edge to Environment entities by IDs.
+func (_u *ProjectUpdate) RemoveEnvironmentIDs(ids ...uuid.UUID) *ProjectUpdate {
+	_u.mutation.RemoveEnvironmentIDs(ids...)
+	return _u
+}
+
+// RemoveEnvironments removes "environments" edges to Environment entities.
+func (_u *ProjectUpdate) RemoveEnvironments(v ...*Environment) *ProjectUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveEnvironmentIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -190,6 +228,51 @@ func (_u *ProjectUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.ArchivedAtCleared() {
 		_spec.ClearField(project.FieldArchivedAt, field.TypeTime)
 	}
+	if _u.mutation.EnvironmentsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   project.EnvironmentsTable,
+			Columns: []string{project.EnvironmentsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(environment.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedEnvironmentsIDs(); len(nodes) > 0 && !_u.mutation.EnvironmentsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   project.EnvironmentsTable,
+			Columns: []string{project.EnvironmentsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(environment.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.EnvironmentsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   project.EnvironmentsTable,
+			Columns: []string{project.EnvironmentsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(environment.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{project.Label}
@@ -278,9 +361,45 @@ func (_u *ProjectUpdateOne) ClearArchivedAt() *ProjectUpdateOne {
 	return _u
 }
 
+// AddEnvironmentIDs adds the "environments" edge to the Environment entity by IDs.
+func (_u *ProjectUpdateOne) AddEnvironmentIDs(ids ...uuid.UUID) *ProjectUpdateOne {
+	_u.mutation.AddEnvironmentIDs(ids...)
+	return _u
+}
+
+// AddEnvironments adds the "environments" edges to the Environment entity.
+func (_u *ProjectUpdateOne) AddEnvironments(v ...*Environment) *ProjectUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddEnvironmentIDs(ids...)
+}
+
 // Mutation returns the ProjectMutation object of the builder.
 func (_u *ProjectUpdateOne) Mutation() *ProjectMutation {
 	return _u.mutation
+}
+
+// ClearEnvironments clears all "environments" edges to the Environment entity.
+func (_u *ProjectUpdateOne) ClearEnvironments() *ProjectUpdateOne {
+	_u.mutation.ClearEnvironments()
+	return _u
+}
+
+// RemoveEnvironmentIDs removes the "environments" edge to Environment entities by IDs.
+func (_u *ProjectUpdateOne) RemoveEnvironmentIDs(ids ...uuid.UUID) *ProjectUpdateOne {
+	_u.mutation.RemoveEnvironmentIDs(ids...)
+	return _u
+}
+
+// RemoveEnvironments removes "environments" edges to Environment entities.
+func (_u *ProjectUpdateOne) RemoveEnvironments(v ...*Environment) *ProjectUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveEnvironmentIDs(ids...)
 }
 
 // Where appends a list predicates to the ProjectUpdate builder.
@@ -401,6 +520,51 @@ func (_u *ProjectUpdateOne) sqlSave(ctx context.Context) (_node *Project, err er
 	}
 	if _u.mutation.ArchivedAtCleared() {
 		_spec.ClearField(project.FieldArchivedAt, field.TypeTime)
+	}
+	if _u.mutation.EnvironmentsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   project.EnvironmentsTable,
+			Columns: []string{project.EnvironmentsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(environment.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedEnvironmentsIDs(); len(nodes) > 0 && !_u.mutation.EnvironmentsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   project.EnvironmentsTable,
+			Columns: []string{project.EnvironmentsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(environment.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.EnvironmentsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   project.EnvironmentsTable,
+			Columns: []string{project.EnvironmentsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(environment.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_node = &Project{config: _u.config}
 	_spec.Assign = _node.assignValues

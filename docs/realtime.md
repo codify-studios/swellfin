@@ -38,8 +38,8 @@ Clients cannot publish directly to workspace channels.
 The web application maintains a workspace subscription for the
 currently active workspace.
 
-Individual project operations do not require additional WebSocket
-connections or project-specific subscriptions.
+Project and environment operations do not require additional WebSocket
+connections or resource-specific subscriptions.
 
 ## Authorization
 
@@ -84,6 +84,7 @@ Currently supported project methods:
 | `project.update` | Update active project metadata. |
 | `project.archive` | Archive an active project. |
 | `project.restore` | Restore an archived project. |
+| `project.delete` | Permanently delete an archived project without environments. |
 
 Project read operations are available to all workspace roles.
 
@@ -91,7 +92,27 @@ Project creation and updates require the owner, admin or member role.
 
 Project archival and restoration require the owner or admin role.
 
-Archived projects cannot be edited until restored.
+Archived projects cannot be edited until restored. Permanent project
+deletion requires the owner role, exact slug confirmation and no
+remaining environments.
+
+Currently supported environment methods:
+
+| Method | Description |
+| --- | --- |
+| `environment.list` | List active or archived environments within a project. |
+| `environment.get` | Retrieve environment metadata. |
+| `environment.create` | Create an active environment. |
+| `environment.update` | Update active environment metadata. |
+| `environment.archive` | Archive an environment. |
+| `environment.restore` | Restore an environment. |
+| `environment.delete` | Permanently delete an archived environment. |
+
+All environment RPC operations validate the workspace and project
+scope. Environment reads are available to all workspace roles.
+Creation and updates require owner, admin or member; archive and
+restore require owner or admin; deletion requires owner and exact
+slug confirmation. All mutations require an active parent project.
 
 The backend enforces workspace boundaries independently of frontend
 navigation and visibility.
@@ -100,8 +121,9 @@ RPC responses are sent to the requesting client. Workspace publications
 notify subscribed clients, including the requesting client if subscribed,
 that application state may have changed.
 
-See [Project Lifecycle](project-lifecycle.md) for lifecycle rules
-and request structures.
+See [Project Lifecycle](project-lifecycle.md) and
+[Environment Lifecycle](environment-lifecycle.md) for lifecycle
+rules and request structures.
 
 ## Event delivery
 
@@ -116,6 +138,12 @@ Currently supported events:
 | `project.updated` | Active project metadata was successfully modified. |
 | `project.archived` | An active project was successfully archived. |
 | `project.restored` | An archived project was successfully restored. |
+| `project.deleted` | An archived project was permanently deleted. |
+| `environment.created` | An environment was successfully created. |
+| `environment.updated` | Active environment metadata was modified. |
+| `environment.archived` | An environment was archived. |
+| `environment.restored` | An environment was restored. |
+| `environment.deleted` | An archived environment was permanently deleted. |
 
 Events contain an event type rather than complete resource data.
 
@@ -136,8 +164,8 @@ as the associated mutation.
 Publication failures are logged and do not roll back committed
 application state.
 
-Failed mutations, unchanged project updates and unchanged lifecycle
-requests do not publish workspace events.
+Failed mutations, unchanged project or environment updates and
+unchanged lifecycle requests do not publish workspace events.
 
 ## Client state synchronization
 
@@ -150,6 +178,10 @@ Active and archived project lists use separate query keys.
 
 Project detail queries additionally include the project identifier.
 
+Environment query keys include the authenticated user, workspace
+and parent project identifiers. Active and archived lists have
+separate query keys.
+
 After receiving any supported project notification, the client
 invalidates project queries belonging to the affected workspace.
 
@@ -159,24 +191,32 @@ Affected queries include:
 - Archived project lists.
 - Project details.
 
+Project archival, restoration and deletion notifications also
+invalidate environment queries. Environment notifications invalidate
+environment queries within the affected workspace without invalidating
+project metadata queries.
+
 Observed queries reload authoritative state through RPC.
 
-Successful local project mutations also invalidate the affected queries.
+Local project and environment mutation handling also invalidates
+the affected queries.
 This prevents the requesting client from depending exclusively on
 realtime publication delivery.
 
 Inactive queries remain subject to normal query cache invalidation
 and refetch behavior.
 
-The web application does not modify authoritative project state
-directly from realtime notification payloads.
+The web application does not modify authoritative project
+or environment state directly from realtime notification payloads.
 
-Archived projects become read-only in the user interface once the
-updated project state is retrieved.
+Archived projects and their environments become read-only once the
+updated project state is retrieved. Archived environments are also
+read-only until restored.
 
 The editing and lifecycle confirmation interfaces detect observed
-changes to project metadata or lifecycle state while a dialog is
-open and prevent submission of an outdated form or confirmation.
+changes to project or environment metadata or lifecycle state while
+a dialog is open and prevent submission of an outdated form or
+confirmation.
 
 Full optimistic concurrency control using a client-provided resource
 version is not currently implemented.
@@ -186,7 +226,7 @@ query invalidation. This may result in additional RPC requests.
 
 ## Reconnection and recovery
 
-Clients reload authoritative application state after subscribing,
+Clients invalidate project and environment queries after subscribing,
 including after reconnecting to a different backend instance.
 
 Realtime notifications invalidate the corresponding cached queries.
@@ -201,13 +241,13 @@ than replaying individual events.
 
 RPC requests receive server-generated request IDs.
 
-Structured logs associated with project mutations and subsequent
-workspace publications use the same request ID.
+Structured logs associated with project and environment mutations and
+subsequent workspace publications use the same request ID.
 
 This enables correlation between:
 
 - RPC execution
-- Project mutations
+- Project and environment mutations
 - Persisted audit events
 - Realtime publication attempts
 
@@ -245,6 +285,11 @@ The tests cover:
 - Rejection of unauthorized project mutations.
 - Persistence of successful project mutation audit events.
 - Preservation of committed project state when publication fails.
+- Cross-node delivery of environment lifecycle and metadata events.
+- Retrieval of updated environment lists through another node.
+- Workspace isolation for environment notifications.
+- Absence of publications for rejected or unchanged environment mutations.
+- Preservation of committed environment state when publication fails.
 
 Use dedicated test infrastructure and configure:
 

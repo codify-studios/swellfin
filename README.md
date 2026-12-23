@@ -26,17 +26,18 @@ swellfin is being built to simplify the lifecycle of self-hosted applications, f
 
 The goal is a single workflow for connecting a Git repository, building an OCI artifact, deploying it to an environment and monitoring its runtime state.
 
-> **Development status:** swellfin is in early development. The platform foundation and initial project management capabilities are available, but application builds, deployments and runtime operations are not yet implemented. It is not ready for production use.
+> **Development status:** swellfin is in early development. The platform foundation, project management and environment management capabilities are available, but application builds, deployments and runtime operations are not yet implemented. It is not ready for production use.
 
 ## Current capabilities
 
 - **Authentication and sessions** — account sign-in, session validation and sign-out.
 - **Workspaces and roles** — isolated workspaces with owner, admin, member and viewer roles.
 - **Project management** — authorized project listing, creation, details and metadata editing, with workspace-scoped identifiers.
-- **Project lifecycle** — reversible archival and restoration, archived project views, read-only archived metadata and workspace-scoped slug reservation.
+- **Project lifecycle** — reversible archival and restoration, archived project views, read-only archived metadata, workspace-scoped slug reservation and guarded permanent deletion.
+- **Environment management** — project-scoped environment metadata, active and archived views, role-based lifecycle operations and explicitly confirmed permanent deletion.
 - **Realtime communication** — Centrifuge RPC and distributed workspace events over WebSocket, with automatic client state synchronization.
-- **Logging and audit** — structured logging with request IDs, authentication auditing and transactional audit events for setup and project mutations.
-- **Web interface** — responsive workspace navigation, active and archived project views, project detail pages and light, dark and system themes.
+- **Logging and audit** — structured logging with request IDs, authentication auditing and transactional audit events for setup, project and environment mutations.
+- **Web interface** — responsive workspace navigation, active and archived project views, project detail pages with environment management and light, dark and system themes.
 - **Continuous integration** — backend and frontend quality checks, isolated Go integration tests, vulnerability scanning and protected main-branch workflows.
 
 ## Technology stack
@@ -62,11 +63,13 @@ The Go backend validates sessions and enforces authorization before accessing wo
 
 Database mutations that require audit records persist those records in the same transaction as the state change. Realtime notifications are sent after successful commits.
 
-Clients subscribe to workspace channels and reload authoritative state when notified of changes. Additional project-specific WebSocket connections are not required.
+Clients subscribe to workspace channels and reload authoritative state when notified of changes. Additional project- or environment-specific WebSocket connections are not required.
 
-Projects can be archived and restored without losing their metadata or reserved slugs. Permanent project deletion is not currently implemented.
+Projects and environments can be archived and restored without losing their metadata or reserved slugs. Workspace owners can permanently delete archived resources with exact slug confirmation. Projects cannot be deleted while any environments remain.
 
-See [Realtime Architecture](docs/realtime.md), [Project Lifecycle](docs/project-lifecycle.md) and [Audit Logging](docs/audit-logging.md) for additional information.
+Environments provide logical organization within a project. Deployment targets, builds, secrets and runtime workloads are not yet implemented.
+
+See [Realtime Architecture](docs/realtime.md), [Project Lifecycle](docs/project-lifecycle.md), [Environment Lifecycle](docs/environment-lifecycle.md) and [Audit Logging](docs/audit-logging.md) for additional information.
 
 ## Repository structure
 
@@ -154,7 +157,7 @@ Integration tests requiring PostgreSQL or Valkey can be skipped if their environ
 | Milestone | Focus |
 | --- | --- |
 | Foundation & Hardening | CI, security, testing and developer documentation |
-| Project Management | Project details, editing and archival |
+| Project Management | Project details, editing, archival and permanent deletion |
 | Environments & Targets | Environment management and deployment connectivity |
 | Git, Secrets & Builds | Source control, protected configuration and OCI builds |
 | Deployments & Runtime | Deployment lifecycle, rollback and workload management |
@@ -169,7 +172,8 @@ Detailed acceptance criteria and current progress are tracked in [GitHub Issues]
 | Guide | Description |
 | --- | --- |
 | [Local Development](docs/development.md) | Environment setup, migrations, tests and development commands |
-| [Project Lifecycle](docs/project-lifecycle.md) | Project states, permissions, archival and restoration |
+| [Project Lifecycle](docs/project-lifecycle.md) | Project states, permissions, archival, restoration and deletion |
+| [Environment Lifecycle](docs/environment-lifecycle.md) | Project-scoped environments, permissions, lifecycle and deletion dependencies |
 | [Realtime Architecture](docs/realtime.md) | WebSocket RPC, workspace subscriptions and distributed event delivery |
 | [Audit Logging](docs/audit-logging.md) | Audit events, request correlation, consistency and retention |
 | [Contributing](CONTRIBUTING.md) | Engineering conventions, branches, commits and pull requests |

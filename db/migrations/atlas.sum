@@ -1,6 +1,7 @@
-h1:c4f+1RQY3cmCGKWbfl6w4FJp8tqlky0OTUdWZOG+8J8=
+h1:QVYYvrABgAtDRNo2IRL3zpbQlrZTeQOWvs6/7AqmoRs=
 20261221220916_initial.sql h1:/s8mpn9FS5xhGv1qhAADaMmjBicporokEnBA/i6V71I=
 20261221224846_add_users_and_memberships.sql h1:Z2dJrrL0Zkro22O4B5ZNqNBny+pqzkyuxKkbg0YbHw8=
 20261222084000_add_projects.sql h1:HMiYHJK4/Jq0iApeeZ4D3KErU2XE2iOQ3Seg3zOVNG0=
 20261222090427_add_audit_events.sql h1:zVnLnWDh7BHjeLpxz7LBPQq6Dg8Hba+cIFFtelrsd8U=
 20261223065849_add_project_archival.sql h1:974wyilc+PUzmeaq/MvWtnLadARMGO/DfumcjaPjJng=
+20261223084206_add_environments.sql h1:irb9wXA7HQiKyqjhriS37i7h86y4nJTpUdB9370j4Vw=

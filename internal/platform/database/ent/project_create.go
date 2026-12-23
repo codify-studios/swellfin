@@ -10,6 +10,7 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/google/uuid"
@@ -113,6 +114,21 @@ func (_c *ProjectCreate) SetNillableID(v *uuid.UUID) *ProjectCreate {
 // SetWorkspace sets the "workspace" edge to the Workspace entity.
 func (_c *ProjectCreate) SetWorkspace(v *Workspace) *ProjectCreate {
 	return _c.SetWorkspaceID(v.ID)
+}
+
+// AddEnvironmentIDs adds the "environments" edge to the Environment entity by IDs.
+func (_c *ProjectCreate) AddEnvironmentIDs(ids ...uuid.UUID) *ProjectCreate {
+	_c.mutation.AddEnvironmentIDs(ids...)
+	return _c
+}
+
+// AddEnvironments adds the "environments" edges to the Environment entity.
+func (_c *ProjectCreate) AddEnvironments(v ...*Environment) *ProjectCreate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddEnvironmentIDs(ids...)
 }
 
 // Mutation returns the ProjectMutation object of the builder.
@@ -280,6 +296,22 @@ func (_c *ProjectCreate) createSpec() (*Project, *sqlgraph.CreateSpec) {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		_node.WorkspaceID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.EnvironmentsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   project.EnvironmentsTable,
+			Columns: []string{project.EnvironmentsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(environment.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

@@ -3,6 +3,7 @@ import type { Centrifuge } from "centrifuge";
 import { useEffect } from "react";
 import { toast } from "sonner";
 
+import { environmentQueryKey } from "@/lib/environments";
 import { projectQueryKey } from "@/lib/projects";
 import { isWorkspaceEvent, workspaceChannel } from "@/lib/workspace-events";
 
@@ -48,6 +49,21 @@ export function useWorkspaceEvents({
       });
     };
 
+    const invalidateEnvironments = () => {
+      if (!active) {
+        return;
+      }
+
+      void queryClient.invalidateQueries({
+        queryKey: environmentQueryKey(userId, workspaceId),
+      });
+    };
+
+    const invalidateWorkspaceResources = () => {
+      invalidateProjects();
+      invalidateEnvironments();
+    };
+
     const notifyUnavailable = () => {
       if (!active || notified) {
         return;
@@ -65,7 +81,7 @@ export function useWorkspaceEvents({
 
       notified = false;
 
-      invalidateProjects();
+      invalidateWorkspaceResources();
     });
 
     subscription.on("publication", ({ data }) => {
@@ -76,10 +92,21 @@ export function useWorkspaceEvents({
       switch (data.type) {
         case "project.created":
         case "project.updated":
+          invalidateProjects();
+          break;
+
         case "project.archived":
         case "project.restored":
         case "project.deleted":
-          invalidateProjects();
+          invalidateWorkspaceResources();
+          break;
+
+        case "environment.created":
+        case "environment.updated":
+        case "environment.archived":
+        case "environment.restored":
+        case "environment.deleted":
+          invalidateEnvironments();
           break;
       }
     });
@@ -101,7 +128,7 @@ export function useWorkspaceEvents({
           exact: true,
         });
 
-        invalidateProjects();
+        invalidateWorkspaceResources();
       }
     });
 

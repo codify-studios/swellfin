@@ -104,7 +104,7 @@ func (r *Router) listProjects(
 			mapProjectError(ctx, err)
 	}
 
-	return encodeProjectReply(
+	return encodeResourceReply(
 		ctx,
 		projects.ListResponse{
 			Projects: result,
@@ -145,7 +145,7 @@ func (r *Router) getProject(
 			mapProjectError(ctx, err)
 	}
 
-	return encodeProjectReply(ctx, result)
+	return encodeResourceReply(ctx, result)
 }
 
 func (r *Router) createProject(
@@ -180,13 +180,13 @@ func (r *Router) createProject(
 			mapProjectError(ctx, err)
 	}
 
-	r.publishProjectEvent(
+	r.publishWorkspaceEvent(
 		ctx,
 		input.WorkspaceID,
 		realtime.EventProjectCreated,
 	)
 
-	return encodeProjectReply(ctx, result)
+	return encodeResourceReply(ctx, result)
 }
 
 func (r *Router) updateProject(
@@ -231,14 +231,14 @@ func (r *Router) updateProject(
 	}
 
 	if result.Changed {
-		r.publishProjectEvent(
+		r.publishWorkspaceEvent(
 			ctx,
 			input.WorkspaceID,
 			realtime.EventProjectUpdated,
 		)
 	}
 
-	return encodeProjectReply(
+	return encodeResourceReply(
 		ctx,
 		result.Project,
 	)
@@ -287,14 +287,14 @@ func (r *Router) setProjectArchived(
 	}
 
 	if result.Changed {
-		r.publishProjectEvent(
+		r.publishWorkspaceEvent(
 			ctx,
 			input.WorkspaceID,
 			eventType,
 		)
 	}
 
-	return encodeProjectReply(
+	return encodeResourceReply(
 		ctx,
 		result.Project,
 	)
@@ -338,16 +338,16 @@ func (r *Router) deleteProject(
 			mapProjectError(ctx, err)
 	}
 
-	r.publishProjectEvent(
+	r.publishWorkspaceEvent(
 		ctx,
 		input.WorkspaceID,
 		realtime.EventProjectDeleted,
 	)
 
-	return encodeProjectReply(ctx, result)
+	return encodeResourceReply(ctx, result)
 }
 
-func (r *Router) publishProjectEvent(
+func (r *Router) publishWorkspaceEvent(
 	ctx context.Context,
 	workspaceID uuid.UUID,
 	eventType realtime.WorkspaceEventType,
@@ -408,7 +408,7 @@ func mapProjectError(
 	}
 }
 
-func encodeProjectReply(
+func encodeResourceReply(
 	ctx context.Context,
 	value any,
 ) (centrifuge.RPCReply, error) {
@@ -416,7 +416,7 @@ func encodeProjectReply(
 	if err != nil {
 		slog.ErrorContext(
 			ctx,
-			"project response encoding failed",
+			"resource response encoding failed",
 			"error", err,
 		)
 
