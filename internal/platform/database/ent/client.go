@@ -17,6 +17,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
@@ -31,6 +32,8 @@ type Client struct {
 	Schema *migrate.Schema
 	// AuditEvent is the client for interacting with the AuditEvent builders.
 	AuditEvent *AuditEventClient
+	// DeploymentTarget is the client for interacting with the DeploymentTarget builders.
+	DeploymentTarget *DeploymentTargetClient
 	// Environment is the client for interacting with the Environment builders.
 	Environment *EnvironmentClient
 	// Project is the client for interacting with the Project builders.
@@ -53,6 +56,7 @@ func NewClient(opts ...Option) *Client {
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.AuditEvent = NewAuditEventClient(c.config)
+	c.DeploymentTarget = NewDeploymentTargetClient(c.config)
 	c.Environment = NewEnvironmentClient(c.config)
 	c.Project = NewProjectClient(c.config)
 	c.User = NewUserClient(c.config)
@@ -151,6 +155,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ctx:                 ctx,
 		config:              cfg,
 		AuditEvent:          NewAuditEventClient(cfg),
+		DeploymentTarget:    NewDeploymentTargetClient(cfg),
 		Environment:         NewEnvironmentClient(cfg),
 		Project:             NewProjectClient(cfg),
 		User:                NewUserClient(cfg),
@@ -176,6 +181,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ctx:                 ctx,
 		config:              cfg,
 		AuditEvent:          NewAuditEventClient(cfg),
+		DeploymentTarget:    NewDeploymentTargetClient(cfg),
 		Environment:         NewEnvironmentClient(cfg),
 		Project:             NewProjectClient(cfg),
 		User:                NewUserClient(cfg),
@@ -210,7 +216,7 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.AuditEvent, c.Environment, c.Project, c.User, c.Workspace,
+		c.AuditEvent, c.DeploymentTarget, c.Environment, c.Project, c.User, c.Workspace,
 		c.WorkspaceMembership,
 	} {
 		n.Use(hooks...)
@@ -221,7 +227,7 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.AuditEvent, c.Environment, c.Project, c.User, c.Workspace,
+		c.AuditEvent, c.DeploymentTarget, c.Environment, c.Project, c.User, c.Workspace,
 		c.WorkspaceMembership,
 	} {
 		n.Intercept(interceptors...)
@@ -233,6 +239,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
 	case *AuditEventMutation:
 		return c.AuditEvent.mutate(ctx, m)
+	case *DeploymentTargetMutation:
+		return c.DeploymentTarget.mutate(ctx, m)
 	case *EnvironmentMutation:
 		return c.Environment.mutate(ctx, m)
 	case *ProjectMutation:
@@ -381,6 +389,171 @@ func (c *AuditEventClient) mutate(ctx context.Context, m *AuditEventMutation) (V
 	}
 }
 
+// DeploymentTargetClient is a client for the DeploymentTarget schema.
+type DeploymentTargetClient struct {
+	config
+}
+
+// NewDeploymentTargetClient returns a client for the DeploymentTarget from the given config.
+func NewDeploymentTargetClient(c config) *DeploymentTargetClient {
+	return &DeploymentTargetClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `deploymenttarget.Hooks(f(g(h())))`.
+func (c *DeploymentTargetClient) Use(hooks ...Hook) {
+	c.hooks.DeploymentTarget = append(c.hooks.DeploymentTarget, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `deploymenttarget.Intercept(f(g(h())))`.
+func (c *DeploymentTargetClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DeploymentTarget = append(c.inters.DeploymentTarget, interceptors...)
+}
+
+// Create returns a builder for creating a DeploymentTarget entity.
+func (c *DeploymentTargetClient) Create() *DeploymentTargetCreate {
+	mutation := newDeploymentTargetMutation(c.config, OpCreate)
+	return &DeploymentTargetCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DeploymentTarget entities.
+func (c *DeploymentTargetClient) CreateBulk(builders ...*DeploymentTargetCreate) *DeploymentTargetCreateBulk {
+	return &DeploymentTargetCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DeploymentTargetClient) MapCreateBulk(slice any, setFunc func(*DeploymentTargetCreate, int)) *DeploymentTargetCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DeploymentTargetCreateBulk{err: fmt.Errorf("calling to DeploymentTargetClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DeploymentTargetCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DeploymentTargetCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DeploymentTarget.
+func (c *DeploymentTargetClient) Update() *DeploymentTargetUpdate {
+	mutation := newDeploymentTargetMutation(c.config, OpUpdate)
+	return &DeploymentTargetUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DeploymentTargetClient) UpdateOne(_m *DeploymentTarget) *DeploymentTargetUpdateOne {
+	mutation := newDeploymentTargetMutation(c.config, OpUpdateOne, withDeploymentTarget(_m))
+	return &DeploymentTargetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DeploymentTargetClient) UpdateOneID(id uuid.UUID) *DeploymentTargetUpdateOne {
+	mutation := newDeploymentTargetMutation(c.config, OpUpdateOne, withDeploymentTargetID(id))
+	return &DeploymentTargetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DeploymentTarget.
+func (c *DeploymentTargetClient) Delete() *DeploymentTargetDelete {
+	mutation := newDeploymentTargetMutation(c.config, OpDelete)
+	return &DeploymentTargetDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DeploymentTargetClient) DeleteOne(_m *DeploymentTarget) *DeploymentTargetDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DeploymentTargetClient) DeleteOneID(id uuid.UUID) *DeploymentTargetDeleteOne {
+	builder := c.Delete().Where(deploymenttarget.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DeploymentTargetDeleteOne{builder}
+}
+
+// Query returns a query builder for DeploymentTarget.
+func (c *DeploymentTargetClient) Query() *DeploymentTargetQuery {
+	return &DeploymentTargetQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDeploymentTarget},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DeploymentTarget entity by its id.
+func (c *DeploymentTargetClient) Get(ctx context.Context, id uuid.UUID) (*DeploymentTarget, error) {
+	return c.Query().Where(deploymenttarget.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DeploymentTargetClient) GetX(ctx context.Context, id uuid.UUID) *DeploymentTarget {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryWorkspace queries the workspace edge of a DeploymentTarget.
+func (c *DeploymentTargetClient) QueryWorkspace(_m *DeploymentTarget) *WorkspaceQuery {
+	query := (&WorkspaceClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(deploymenttarget.Table, deploymenttarget.FieldID, id),
+			sqlgraph.To(workspace.Table, workspace.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, deploymenttarget.WorkspaceTable, deploymenttarget.WorkspaceColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryEnvironments queries the environments edge of a DeploymentTarget.
+func (c *DeploymentTargetClient) QueryEnvironments(_m *DeploymentTarget) *EnvironmentQuery {
+	query := (&EnvironmentClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(deploymenttarget.Table, deploymenttarget.FieldID, id),
+			sqlgraph.To(environment.Table, environment.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, deploymenttarget.EnvironmentsTable, deploymenttarget.EnvironmentsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *DeploymentTargetClient) Hooks() []Hook {
+	return c.hooks.DeploymentTarget
+}
+
+// Interceptors returns the client interceptors.
+func (c *DeploymentTargetClient) Interceptors() []Interceptor {
+	return c.inters.DeploymentTarget
+}
+
+func (c *DeploymentTargetClient) mutate(ctx context.Context, m *DeploymentTargetMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DeploymentTargetCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DeploymentTargetUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DeploymentTargetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DeploymentTargetDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DeploymentTarget mutation op: %q", m.Op())
+	}
+}
+
 // EnvironmentClient is a client for the Environment schema.
 type EnvironmentClient struct {
 	config
@@ -498,6 +671,22 @@ func (c *EnvironmentClient) QueryProject(_m *Environment) *ProjectQuery {
 			sqlgraph.From(environment.Table, environment.FieldID, id),
 			sqlgraph.To(project.Table, project.FieldID),
 			sqlgraph.Edge(sqlgraph.M2O, true, environment.ProjectTable, environment.ProjectColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryDeploymentTarget queries the deployment_target edge of a Environment.
+func (c *EnvironmentClient) QueryDeploymentTarget(_m *Environment) *DeploymentTargetQuery {
+	query := (&DeploymentTargetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(environment.Table, environment.FieldID, id),
+			sqlgraph.To(deploymenttarget.Table, deploymenttarget.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, environment.DeploymentTargetTable, environment.DeploymentTargetColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -984,6 +1173,22 @@ func (c *WorkspaceClient) QueryProjects(_m *Workspace) *ProjectQuery {
 	return query
 }
 
+// QueryDeploymentTargets queries the deployment_targets edge of a Workspace.
+func (c *WorkspaceClient) QueryDeploymentTargets(_m *Workspace) *DeploymentTargetQuery {
+	query := (&DeploymentTargetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(workspace.Table, workspace.FieldID, id),
+			sqlgraph.To(deploymenttarget.Table, deploymenttarget.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, workspace.DeploymentTargetsTable, workspace.DeploymentTargetsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *WorkspaceClient) Hooks() []Hook {
 	return c.hooks.Workspace
@@ -1177,11 +1382,11 @@ func (c *WorkspaceMembershipClient) mutate(ctx context.Context, m *WorkspaceMemb
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		AuditEvent, Environment, Project, User, Workspace,
+		AuditEvent, DeploymentTarget, Environment, Project, User, Workspace,
 		WorkspaceMembership []ent.Hook
 	}
 	inters struct {
-		AuditEvent, Environment, Project, User, Workspace,
+		AuditEvent, DeploymentTarget, Environment, Project, User, Workspace,
 		WorkspaceMembership []ent.Interceptor
 	}
 )

@@ -61,6 +61,11 @@ func ProjectID(v uuid.UUID) predicate.Environment {
 	return predicate.Environment(sql.FieldEQ(FieldProjectID, v))
 }
 
+// DeploymentTargetID applies equality check predicate on the "deployment_target_id" field. It's identical to DeploymentTargetIDEQ.
+func DeploymentTargetID(v uuid.UUID) predicate.Environment {
+	return predicate.Environment(sql.FieldEQ(FieldDeploymentTargetID, v))
+}
+
 // Name applies equality check predicate on the "name" field. It's identical to NameEQ.
 func Name(v string) predicate.Environment {
 	return predicate.Environment(sql.FieldEQ(FieldName, v))
@@ -109,6 +114,36 @@ func ProjectIDIn(vs ...uuid.UUID) predicate.Environment {
 // ProjectIDNotIn applies the NotIn predicate on the "project_id" field.
 func ProjectIDNotIn(vs ...uuid.UUID) predicate.Environment {
 	return predicate.Environment(sql.FieldNotIn(FieldProjectID, vs...))
+}
+
+// DeploymentTargetIDEQ applies the EQ predicate on the "deployment_target_id" field.
+func DeploymentTargetIDEQ(v uuid.UUID) predicate.Environment {
+	return predicate.Environment(sql.FieldEQ(FieldDeploymentTargetID, v))
+}
+
+// DeploymentTargetIDNEQ applies the NEQ predicate on the "deployment_target_id" field.
+func DeploymentTargetIDNEQ(v uuid.UUID) predicate.Environment {
+	return predicate.Environment(sql.FieldNEQ(FieldDeploymentTargetID, v))
+}
+
+// DeploymentTargetIDIn applies the In predicate on the "deployment_target_id" field.
+func DeploymentTargetIDIn(vs ...uuid.UUID) predicate.Environment {
+	return predicate.Environment(sql.FieldIn(FieldDeploymentTargetID, vs...))
+}
+
+// DeploymentTargetIDNotIn applies the NotIn predicate on the "deployment_target_id" field.
+func DeploymentTargetIDNotIn(vs ...uuid.UUID) predicate.Environment {
+	return predicate.Environment(sql.FieldNotIn(FieldDeploymentTargetID, vs...))
+}
+
+// DeploymentTargetIDIsNil applies the IsNil predicate on the "deployment_target_id" field.
+func DeploymentTargetIDIsNil() predicate.Environment {
+	return predicate.Environment(sql.FieldIsNull(FieldDeploymentTargetID))
+}
+
+// DeploymentTargetIDNotNil applies the NotNil predicate on the "deployment_target_id" field.
+func DeploymentTargetIDNotNil() predicate.Environment {
+	return predicate.Environment(sql.FieldNotNull(FieldDeploymentTargetID))
 }
 
 // NameEQ applies the EQ predicate on the "name" field.
@@ -451,6 +486,29 @@ func HasProject() predicate.Environment {
 func HasProjectWith(preds ...predicate.Project) predicate.Environment {
 	return predicate.Environment(func(s *sql.Selector) {
 		step := newProjectStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasDeploymentTarget applies the HasEdge predicate on the "deployment_target" edge.
+func HasDeploymentTarget() predicate.Environment {
+	return predicate.Environment(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, DeploymentTargetTable, DeploymentTargetColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasDeploymentTargetWith applies the HasEdge predicate on the "deployment_target" edge with a given conditions (other predicates).
+func HasDeploymentTargetWith(preds ...predicate.DeploymentTarget) predicate.Environment {
+	return predicate.Environment(func(s *sql.Selector) {
+		step := newDeploymentTargetStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

@@ -10,6 +10,7 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
@@ -105,6 +106,21 @@ func (_c *WorkspaceCreate) AddProjects(v ...*Project) *WorkspaceCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddProjectIDs(ids...)
+}
+
+// AddDeploymentTargetIDs adds the "deployment_targets" edge to the DeploymentTarget entity by IDs.
+func (_c *WorkspaceCreate) AddDeploymentTargetIDs(ids ...uuid.UUID) *WorkspaceCreate {
+	_c.mutation.AddDeploymentTargetIDs(ids...)
+	return _c
+}
+
+// AddDeploymentTargets adds the "deployment_targets" edges to the DeploymentTarget entity.
+func (_c *WorkspaceCreate) AddDeploymentTargets(v ...*DeploymentTarget) *WorkspaceCreate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddDeploymentTargetIDs(ids...)
 }
 
 // Mutation returns the WorkspaceMutation object of the builder.
@@ -256,6 +272,22 @@ func (_c *WorkspaceCreate) createSpec() (*Workspace, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(project.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.DeploymentTargetsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   workspace.DeploymentTargetsTable,
+			Columns: []string{workspace.DeploymentTargetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(deploymenttarget.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

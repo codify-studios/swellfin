@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { environmentQueryKey } from "@/lib/environments";
 import { projectQueryKey } from "@/lib/projects";
+import { targetQueryKey } from "@/lib/targets";
 import { isWorkspaceEvent, workspaceChannel } from "@/lib/workspace-events";
 
 type UseWorkspaceEventsOptions = {
@@ -59,9 +60,20 @@ export function useWorkspaceEvents({
       });
     };
 
+    const invalidateTargets = () => {
+      if (!active) {
+        return;
+      }
+
+      void queryClient.invalidateQueries({
+        queryKey: targetQueryKey(userId, workspaceId),
+      });
+    };
+
     const invalidateWorkspaceResources = () => {
       invalidateProjects();
       invalidateEnvironments();
+      invalidateTargets();
     };
 
     const notifyUnavailable = () => {
@@ -106,7 +118,16 @@ export function useWorkspaceEvents({
         case "environment.archived":
         case "environment.restored":
         case "environment.deleted":
+        case "environment.target.bound":
+        case "environment.target.unbound":
           invalidateEnvironments();
+          break;
+
+        case "target.created":
+        case "target.updated":
+        case "target.archived":
+        case "target.restored":
+          invalidateTargets();
           break;
       }
     });

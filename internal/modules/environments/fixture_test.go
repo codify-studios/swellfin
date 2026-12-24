@@ -15,6 +15,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
@@ -309,6 +310,14 @@ func cleanupEnvironmentFixture(
 				Exec,
 		},
 		{
+			name: "deployment targets",
+			run: client.DeploymentTarget.Delete().
+				Where(
+					deploymenttarget.WorkspaceIDIn(workspaceIDs...),
+				).
+				Exec,
+		},
+		{
 			name: "projects",
 			run: client.Project.Delete().
 				Where(
@@ -487,6 +496,16 @@ func requireEnvironmentState(
 			expected,
 			actual,
 		)
+	}
+
+	if (expected.DeploymentTargetID == nil) !=
+		(actual.DeploymentTargetID == nil) {
+		t.Fatal("unexpected deployment target binding")
+	}
+
+	if expected.DeploymentTargetID != nil &&
+		*expected.DeploymentTargetID != *actual.DeploymentTargetID {
+		t.Fatal("unexpected deployment target ID")
 	}
 
 	if (expected.ArchivedAt == nil) !=

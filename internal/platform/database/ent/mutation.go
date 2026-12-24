@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
@@ -31,6 +32,7 @@ const (
 
 	// Node types.
 	TypeAuditEvent          = "AuditEvent"
+	TypeDeploymentTarget    = "DeploymentTarget"
 	TypeEnvironment         = "Environment"
 	TypeProject             = "Project"
 	TypeUser                = "User"
@@ -881,24 +883,897 @@ func (m *AuditEventMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown AuditEvent edge %s", name)
 }
 
+// DeploymentTargetMutation represents an operation that mutates the DeploymentTarget nodes in the graph.
+type DeploymentTargetMutation struct {
+	config
+	op                  Op
+	typ                 string
+	id                  *uuid.UUID
+	name                *string
+	slug                *string
+	description         *string
+	provider            *deploymenttarget.Provider
+	created_at          *time.Time
+	updated_at          *time.Time
+	archived_at         *time.Time
+	clearedFields       map[string]struct{}
+	workspace           *uuid.UUID
+	clearedworkspace    bool
+	environments        map[uuid.UUID]struct{}
+	removedenvironments map[uuid.UUID]struct{}
+	clearedenvironments bool
+	done                bool
+	oldValue            func(context.Context) (*DeploymentTarget, error)
+	predicates          []predicate.DeploymentTarget
+}
+
+var _ ent.Mutation = (*DeploymentTargetMutation)(nil)
+
+// deploymenttargetOption allows management of the mutation configuration using functional options.
+type deploymenttargetOption func(*DeploymentTargetMutation)
+
+// newDeploymentTargetMutation creates new mutation for the DeploymentTarget entity.
+func newDeploymentTargetMutation(c config, op Op, opts ...deploymenttargetOption) *DeploymentTargetMutation {
+	m := &DeploymentTargetMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDeploymentTarget,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDeploymentTargetID sets the ID field of the mutation.
+func withDeploymentTargetID(id uuid.UUID) deploymenttargetOption {
+	return func(m *DeploymentTargetMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DeploymentTarget
+		)
+		m.oldValue = func(ctx context.Context) (*DeploymentTarget, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DeploymentTarget.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDeploymentTarget sets the old DeploymentTarget of the mutation.
+func withDeploymentTarget(node *DeploymentTarget) deploymenttargetOption {
+	return func(m *DeploymentTargetMutation) {
+		m.oldValue = func(context.Context) (*DeploymentTarget, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DeploymentTargetMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DeploymentTargetMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of DeploymentTarget entities.
+func (m *DeploymentTargetMutation) SetID(id uuid.UUID) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DeploymentTargetMutation) ID() (id uuid.UUID, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DeploymentTargetMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []uuid.UUID{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DeploymentTarget.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetWorkspaceID sets the "workspace_id" field.
+func (m *DeploymentTargetMutation) SetWorkspaceID(u uuid.UUID) {
+	m.workspace = &u
+}
+
+// WorkspaceID returns the value of the "workspace_id" field in the mutation.
+func (m *DeploymentTargetMutation) WorkspaceID() (r uuid.UUID, exists bool) {
+	v := m.workspace
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWorkspaceID returns the old "workspace_id" field's value of the DeploymentTarget entity.
+// If the DeploymentTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeploymentTargetMutation) OldWorkspaceID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWorkspaceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWorkspaceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWorkspaceID: %w", err)
+	}
+	return oldValue.WorkspaceID, nil
+}
+
+// ResetWorkspaceID resets all changes to the "workspace_id" field.
+func (m *DeploymentTargetMutation) ResetWorkspaceID() {
+	m.workspace = nil
+}
+
+// SetName sets the "name" field.
+func (m *DeploymentTargetMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *DeploymentTargetMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the DeploymentTarget entity.
+// If the DeploymentTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeploymentTargetMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *DeploymentTargetMutation) ResetName() {
+	m.name = nil
+}
+
+// SetSlug sets the "slug" field.
+func (m *DeploymentTargetMutation) SetSlug(s string) {
+	m.slug = &s
+}
+
+// Slug returns the value of the "slug" field in the mutation.
+func (m *DeploymentTargetMutation) Slug() (r string, exists bool) {
+	v := m.slug
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSlug returns the old "slug" field's value of the DeploymentTarget entity.
+// If the DeploymentTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeploymentTargetMutation) OldSlug(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSlug is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSlug requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSlug: %w", err)
+	}
+	return oldValue.Slug, nil
+}
+
+// ResetSlug resets all changes to the "slug" field.
+func (m *DeploymentTargetMutation) ResetSlug() {
+	m.slug = nil
+}
+
+// SetDescription sets the "description" field.
+func (m *DeploymentTargetMutation) SetDescription(s string) {
+	m.description = &s
+}
+
+// Description returns the value of the "description" field in the mutation.
+func (m *DeploymentTargetMutation) Description() (r string, exists bool) {
+	v := m.description
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDescription returns the old "description" field's value of the DeploymentTarget entity.
+// If the DeploymentTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeploymentTargetMutation) OldDescription(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDescription is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDescription requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDescription: %w", err)
+	}
+	return oldValue.Description, nil
+}
+
+// ResetDescription resets all changes to the "description" field.
+func (m *DeploymentTargetMutation) ResetDescription() {
+	m.description = nil
+}
+
+// SetProvider sets the "provider" field.
+func (m *DeploymentTargetMutation) SetProvider(d deploymenttarget.Provider) {
+	m.provider = &d
+}
+
+// Provider returns the value of the "provider" field in the mutation.
+func (m *DeploymentTargetMutation) Provider() (r deploymenttarget.Provider, exists bool) {
+	v := m.provider
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProvider returns the old "provider" field's value of the DeploymentTarget entity.
+// If the DeploymentTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeploymentTargetMutation) OldProvider(ctx context.Context) (v deploymenttarget.Provider, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProvider is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProvider requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProvider: %w", err)
+	}
+	return oldValue.Provider, nil
+}
+
+// ResetProvider resets all changes to the "provider" field.
+func (m *DeploymentTargetMutation) ResetProvider() {
+	m.provider = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *DeploymentTargetMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *DeploymentTargetMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the DeploymentTarget entity.
+// If the DeploymentTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeploymentTargetMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *DeploymentTargetMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *DeploymentTargetMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *DeploymentTargetMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the DeploymentTarget entity.
+// If the DeploymentTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeploymentTargetMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *DeploymentTargetMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetArchivedAt sets the "archived_at" field.
+func (m *DeploymentTargetMutation) SetArchivedAt(t time.Time) {
+	m.archived_at = &t
+}
+
+// ArchivedAt returns the value of the "archived_at" field in the mutation.
+func (m *DeploymentTargetMutation) ArchivedAt() (r time.Time, exists bool) {
+	v := m.archived_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldArchivedAt returns the old "archived_at" field's value of the DeploymentTarget entity.
+// If the DeploymentTarget object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeploymentTargetMutation) OldArchivedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldArchivedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldArchivedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldArchivedAt: %w", err)
+	}
+	return oldValue.ArchivedAt, nil
+}
+
+// ClearArchivedAt clears the value of the "archived_at" field.
+func (m *DeploymentTargetMutation) ClearArchivedAt() {
+	m.archived_at = nil
+	m.clearedFields[deploymenttarget.FieldArchivedAt] = struct{}{}
+}
+
+// ArchivedAtCleared returns if the "archived_at" field was cleared in this mutation.
+func (m *DeploymentTargetMutation) ArchivedAtCleared() bool {
+	_, ok := m.clearedFields[deploymenttarget.FieldArchivedAt]
+	return ok
+}
+
+// ResetArchivedAt resets all changes to the "archived_at" field.
+func (m *DeploymentTargetMutation) ResetArchivedAt() {
+	m.archived_at = nil
+	delete(m.clearedFields, deploymenttarget.FieldArchivedAt)
+}
+
+// ClearWorkspace clears the "workspace" edge to the Workspace entity.
+func (m *DeploymentTargetMutation) ClearWorkspace() {
+	m.clearedworkspace = true
+	m.clearedFields[deploymenttarget.FieldWorkspaceID] = struct{}{}
+}
+
+// WorkspaceCleared reports if the "workspace" edge to the Workspace entity was cleared.
+func (m *DeploymentTargetMutation) WorkspaceCleared() bool {
+	return m.clearedworkspace
+}
+
+// WorkspaceIDs returns the "workspace" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// WorkspaceID instead. It exists only for internal usage by the builders.
+func (m *DeploymentTargetMutation) WorkspaceIDs() (ids []uuid.UUID) {
+	if id := m.workspace; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetWorkspace resets all changes to the "workspace" edge.
+func (m *DeploymentTargetMutation) ResetWorkspace() {
+	m.workspace = nil
+	m.clearedworkspace = false
+}
+
+// AddEnvironmentIDs adds the "environments" edge to the Environment entity by ids.
+func (m *DeploymentTargetMutation) AddEnvironmentIDs(ids ...uuid.UUID) {
+	if m.environments == nil {
+		m.environments = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.environments[ids[i]] = struct{}{}
+	}
+}
+
+// ClearEnvironments clears the "environments" edge to the Environment entity.
+func (m *DeploymentTargetMutation) ClearEnvironments() {
+	m.clearedenvironments = true
+}
+
+// EnvironmentsCleared reports if the "environments" edge to the Environment entity was cleared.
+func (m *DeploymentTargetMutation) EnvironmentsCleared() bool {
+	return m.clearedenvironments
+}
+
+// RemoveEnvironmentIDs removes the "environments" edge to the Environment entity by IDs.
+func (m *DeploymentTargetMutation) RemoveEnvironmentIDs(ids ...uuid.UUID) {
+	if m.removedenvironments == nil {
+		m.removedenvironments = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.environments, ids[i])
+		m.removedenvironments[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedEnvironments returns the removed IDs of the "environments" edge to the Environment entity.
+func (m *DeploymentTargetMutation) RemovedEnvironmentsIDs() (ids []uuid.UUID) {
+	for id := range m.removedenvironments {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// EnvironmentsIDs returns the "environments" edge IDs in the mutation.
+func (m *DeploymentTargetMutation) EnvironmentsIDs() (ids []uuid.UUID) {
+	for id := range m.environments {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetEnvironments resets all changes to the "environments" edge.
+func (m *DeploymentTargetMutation) ResetEnvironments() {
+	m.environments = nil
+	m.clearedenvironments = false
+	m.removedenvironments = nil
+}
+
+// Where appends a list predicates to the DeploymentTargetMutation builder.
+func (m *DeploymentTargetMutation) Where(ps ...predicate.DeploymentTarget) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DeploymentTargetMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DeploymentTargetMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DeploymentTarget, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DeploymentTargetMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DeploymentTargetMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DeploymentTarget).
+func (m *DeploymentTargetMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DeploymentTargetMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.workspace != nil {
+		fields = append(fields, deploymenttarget.FieldWorkspaceID)
+	}
+	if m.name != nil {
+		fields = append(fields, deploymenttarget.FieldName)
+	}
+	if m.slug != nil {
+		fields = append(fields, deploymenttarget.FieldSlug)
+	}
+	if m.description != nil {
+		fields = append(fields, deploymenttarget.FieldDescription)
+	}
+	if m.provider != nil {
+		fields = append(fields, deploymenttarget.FieldProvider)
+	}
+	if m.created_at != nil {
+		fields = append(fields, deploymenttarget.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, deploymenttarget.FieldUpdatedAt)
+	}
+	if m.archived_at != nil {
+		fields = append(fields, deploymenttarget.FieldArchivedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DeploymentTargetMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case deploymenttarget.FieldWorkspaceID:
+		return m.WorkspaceID()
+	case deploymenttarget.FieldName:
+		return m.Name()
+	case deploymenttarget.FieldSlug:
+		return m.Slug()
+	case deploymenttarget.FieldDescription:
+		return m.Description()
+	case deploymenttarget.FieldProvider:
+		return m.Provider()
+	case deploymenttarget.FieldCreatedAt:
+		return m.CreatedAt()
+	case deploymenttarget.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case deploymenttarget.FieldArchivedAt:
+		return m.ArchivedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DeploymentTargetMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case deploymenttarget.FieldWorkspaceID:
+		return m.OldWorkspaceID(ctx)
+	case deploymenttarget.FieldName:
+		return m.OldName(ctx)
+	case deploymenttarget.FieldSlug:
+		return m.OldSlug(ctx)
+	case deploymenttarget.FieldDescription:
+		return m.OldDescription(ctx)
+	case deploymenttarget.FieldProvider:
+		return m.OldProvider(ctx)
+	case deploymenttarget.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case deploymenttarget.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case deploymenttarget.FieldArchivedAt:
+		return m.OldArchivedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown DeploymentTarget field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DeploymentTargetMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case deploymenttarget.FieldWorkspaceID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWorkspaceID(v)
+		return nil
+	case deploymenttarget.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case deploymenttarget.FieldSlug:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSlug(v)
+		return nil
+	case deploymenttarget.FieldDescription:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDescription(v)
+		return nil
+	case deploymenttarget.FieldProvider:
+		v, ok := value.(deploymenttarget.Provider)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProvider(v)
+		return nil
+	case deploymenttarget.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case deploymenttarget.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case deploymenttarget.FieldArchivedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetArchivedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DeploymentTarget field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DeploymentTargetMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DeploymentTargetMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DeploymentTargetMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown DeploymentTarget numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DeploymentTargetMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(deploymenttarget.FieldArchivedAt) {
+		fields = append(fields, deploymenttarget.FieldArchivedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DeploymentTargetMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DeploymentTargetMutation) ClearField(name string) error {
+	switch name {
+	case deploymenttarget.FieldArchivedAt:
+		m.ClearArchivedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown DeploymentTarget nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DeploymentTargetMutation) ResetField(name string) error {
+	switch name {
+	case deploymenttarget.FieldWorkspaceID:
+		m.ResetWorkspaceID()
+		return nil
+	case deploymenttarget.FieldName:
+		m.ResetName()
+		return nil
+	case deploymenttarget.FieldSlug:
+		m.ResetSlug()
+		return nil
+	case deploymenttarget.FieldDescription:
+		m.ResetDescription()
+		return nil
+	case deploymenttarget.FieldProvider:
+		m.ResetProvider()
+		return nil
+	case deploymenttarget.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case deploymenttarget.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case deploymenttarget.FieldArchivedAt:
+		m.ResetArchivedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown DeploymentTarget field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DeploymentTargetMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.workspace != nil {
+		edges = append(edges, deploymenttarget.EdgeWorkspace)
+	}
+	if m.environments != nil {
+		edges = append(edges, deploymenttarget.EdgeEnvironments)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DeploymentTargetMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case deploymenttarget.EdgeWorkspace:
+		if id := m.workspace; id != nil {
+			return []ent.Value{*id}
+		}
+	case deploymenttarget.EdgeEnvironments:
+		ids := make([]ent.Value, 0, len(m.environments))
+		for id := range m.environments {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DeploymentTargetMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.removedenvironments != nil {
+		edges = append(edges, deploymenttarget.EdgeEnvironments)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DeploymentTargetMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case deploymenttarget.EdgeEnvironments:
+		ids := make([]ent.Value, 0, len(m.removedenvironments))
+		for id := range m.removedenvironments {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DeploymentTargetMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearedworkspace {
+		edges = append(edges, deploymenttarget.EdgeWorkspace)
+	}
+	if m.clearedenvironments {
+		edges = append(edges, deploymenttarget.EdgeEnvironments)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DeploymentTargetMutation) EdgeCleared(name string) bool {
+	switch name {
+	case deploymenttarget.EdgeWorkspace:
+		return m.clearedworkspace
+	case deploymenttarget.EdgeEnvironments:
+		return m.clearedenvironments
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DeploymentTargetMutation) ClearEdge(name string) error {
+	switch name {
+	case deploymenttarget.EdgeWorkspace:
+		m.ClearWorkspace()
+		return nil
+	}
+	return fmt.Errorf("unknown DeploymentTarget unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DeploymentTargetMutation) ResetEdge(name string) error {
+	switch name {
+	case deploymenttarget.EdgeWorkspace:
+		m.ResetWorkspace()
+		return nil
+	case deploymenttarget.EdgeEnvironments:
+		m.ResetEnvironments()
+		return nil
+	}
+	return fmt.Errorf("unknown DeploymentTarget edge %s", name)
+}
+
 // EnvironmentMutation represents an operation that mutates the Environment nodes in the graph.
 type EnvironmentMutation struct {
 	config
-	op             Op
-	typ            string
-	id             *uuid.UUID
-	name           *string
-	slug           *string
-	description    *string
-	created_at     *time.Time
-	updated_at     *time.Time
-	archived_at    *time.Time
-	clearedFields  map[string]struct{}
-	project        *uuid.UUID
-	clearedproject bool
-	done           bool
-	oldValue       func(context.Context) (*Environment, error)
-	predicates     []predicate.Environment
+	op                       Op
+	typ                      string
+	id                       *uuid.UUID
+	name                     *string
+	slug                     *string
+	description              *string
+	created_at               *time.Time
+	updated_at               *time.Time
+	archived_at              *time.Time
+	clearedFields            map[string]struct{}
+	project                  *uuid.UUID
+	clearedproject           bool
+	deployment_target        *uuid.UUID
+	cleareddeployment_target bool
+	done                     bool
+	oldValue                 func(context.Context) (*Environment, error)
+	predicates               []predicate.Environment
 }
 
 var _ ent.Mutation = (*EnvironmentMutation)(nil)
@@ -1039,6 +1914,55 @@ func (m *EnvironmentMutation) OldProjectID(ctx context.Context) (v uuid.UUID, er
 // ResetProjectID resets all changes to the "project_id" field.
 func (m *EnvironmentMutation) ResetProjectID() {
 	m.project = nil
+}
+
+// SetDeploymentTargetID sets the "deployment_target_id" field.
+func (m *EnvironmentMutation) SetDeploymentTargetID(u uuid.UUID) {
+	m.deployment_target = &u
+}
+
+// DeploymentTargetID returns the value of the "deployment_target_id" field in the mutation.
+func (m *EnvironmentMutation) DeploymentTargetID() (r uuid.UUID, exists bool) {
+	v := m.deployment_target
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeploymentTargetID returns the old "deployment_target_id" field's value of the Environment entity.
+// If the Environment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EnvironmentMutation) OldDeploymentTargetID(ctx context.Context) (v *uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeploymentTargetID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeploymentTargetID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeploymentTargetID: %w", err)
+	}
+	return oldValue.DeploymentTargetID, nil
+}
+
+// ClearDeploymentTargetID clears the value of the "deployment_target_id" field.
+func (m *EnvironmentMutation) ClearDeploymentTargetID() {
+	m.deployment_target = nil
+	m.clearedFields[environment.FieldDeploymentTargetID] = struct{}{}
+}
+
+// DeploymentTargetIDCleared returns if the "deployment_target_id" field was cleared in this mutation.
+func (m *EnvironmentMutation) DeploymentTargetIDCleared() bool {
+	_, ok := m.clearedFields[environment.FieldDeploymentTargetID]
+	return ok
+}
+
+// ResetDeploymentTargetID resets all changes to the "deployment_target_id" field.
+func (m *EnvironmentMutation) ResetDeploymentTargetID() {
+	m.deployment_target = nil
+	delete(m.clearedFields, environment.FieldDeploymentTargetID)
 }
 
 // SetName sets the "name" field.
@@ -1297,6 +2221,33 @@ func (m *EnvironmentMutation) ResetProject() {
 	m.clearedproject = false
 }
 
+// ClearDeploymentTarget clears the "deployment_target" edge to the DeploymentTarget entity.
+func (m *EnvironmentMutation) ClearDeploymentTarget() {
+	m.cleareddeployment_target = true
+	m.clearedFields[environment.FieldDeploymentTargetID] = struct{}{}
+}
+
+// DeploymentTargetCleared reports if the "deployment_target" edge to the DeploymentTarget entity was cleared.
+func (m *EnvironmentMutation) DeploymentTargetCleared() bool {
+	return m.DeploymentTargetIDCleared() || m.cleareddeployment_target
+}
+
+// DeploymentTargetIDs returns the "deployment_target" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// DeploymentTargetID instead. It exists only for internal usage by the builders.
+func (m *EnvironmentMutation) DeploymentTargetIDs() (ids []uuid.UUID) {
+	if id := m.deployment_target; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetDeploymentTarget resets all changes to the "deployment_target" edge.
+func (m *EnvironmentMutation) ResetDeploymentTarget() {
+	m.deployment_target = nil
+	m.cleareddeployment_target = false
+}
+
 // Where appends a list predicates to the EnvironmentMutation builder.
 func (m *EnvironmentMutation) Where(ps ...predicate.Environment) {
 	m.predicates = append(m.predicates, ps...)
@@ -1331,9 +2282,12 @@ func (m *EnvironmentMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *EnvironmentMutation) Fields() []string {
-	fields := make([]string, 0, 7)
+	fields := make([]string, 0, 8)
 	if m.project != nil {
 		fields = append(fields, environment.FieldProjectID)
+	}
+	if m.deployment_target != nil {
+		fields = append(fields, environment.FieldDeploymentTargetID)
 	}
 	if m.name != nil {
 		fields = append(fields, environment.FieldName)
@@ -1363,6 +2317,8 @@ func (m *EnvironmentMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case environment.FieldProjectID:
 		return m.ProjectID()
+	case environment.FieldDeploymentTargetID:
+		return m.DeploymentTargetID()
 	case environment.FieldName:
 		return m.Name()
 	case environment.FieldSlug:
@@ -1386,6 +2342,8 @@ func (m *EnvironmentMutation) OldField(ctx context.Context, name string) (ent.Va
 	switch name {
 	case environment.FieldProjectID:
 		return m.OldProjectID(ctx)
+	case environment.FieldDeploymentTargetID:
+		return m.OldDeploymentTargetID(ctx)
 	case environment.FieldName:
 		return m.OldName(ctx)
 	case environment.FieldSlug:
@@ -1413,6 +2371,13 @@ func (m *EnvironmentMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetProjectID(v)
+		return nil
+	case environment.FieldDeploymentTargetID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeploymentTargetID(v)
 		return nil
 	case environment.FieldName:
 		v, ok := value.(string)
@@ -1486,6 +2451,9 @@ func (m *EnvironmentMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *EnvironmentMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(environment.FieldDeploymentTargetID) {
+		fields = append(fields, environment.FieldDeploymentTargetID)
+	}
 	if m.FieldCleared(environment.FieldArchivedAt) {
 		fields = append(fields, environment.FieldArchivedAt)
 	}
@@ -1503,6 +2471,9 @@ func (m *EnvironmentMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *EnvironmentMutation) ClearField(name string) error {
 	switch name {
+	case environment.FieldDeploymentTargetID:
+		m.ClearDeploymentTargetID()
+		return nil
 	case environment.FieldArchivedAt:
 		m.ClearArchivedAt()
 		return nil
@@ -1516,6 +2487,9 @@ func (m *EnvironmentMutation) ResetField(name string) error {
 	switch name {
 	case environment.FieldProjectID:
 		m.ResetProjectID()
+		return nil
+	case environment.FieldDeploymentTargetID:
+		m.ResetDeploymentTargetID()
 		return nil
 	case environment.FieldName:
 		m.ResetName()
@@ -1541,9 +2515,12 @@ func (m *EnvironmentMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *EnvironmentMutation) AddedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	if m.project != nil {
 		edges = append(edges, environment.EdgeProject)
+	}
+	if m.deployment_target != nil {
+		edges = append(edges, environment.EdgeDeploymentTarget)
 	}
 	return edges
 }
@@ -1556,13 +2533,17 @@ func (m *EnvironmentMutation) AddedIDs(name string) []ent.Value {
 		if id := m.project; id != nil {
 			return []ent.Value{*id}
 		}
+	case environment.EdgeDeploymentTarget:
+		if id := m.deployment_target; id != nil {
+			return []ent.Value{*id}
+		}
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *EnvironmentMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	return edges
 }
 
@@ -1574,9 +2555,12 @@ func (m *EnvironmentMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *EnvironmentMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	if m.clearedproject {
 		edges = append(edges, environment.EdgeProject)
+	}
+	if m.cleareddeployment_target {
+		edges = append(edges, environment.EdgeDeploymentTarget)
 	}
 	return edges
 }
@@ -1587,6 +2571,8 @@ func (m *EnvironmentMutation) EdgeCleared(name string) bool {
 	switch name {
 	case environment.EdgeProject:
 		return m.clearedproject
+	case environment.EdgeDeploymentTarget:
+		return m.cleareddeployment_target
 	}
 	return false
 }
@@ -1598,6 +2584,9 @@ func (m *EnvironmentMutation) ClearEdge(name string) error {
 	case environment.EdgeProject:
 		m.ClearProject()
 		return nil
+	case environment.EdgeDeploymentTarget:
+		m.ClearDeploymentTarget()
+		return nil
 	}
 	return fmt.Errorf("unknown Environment unique edge %s", name)
 }
@@ -1608,6 +2597,9 @@ func (m *EnvironmentMutation) ResetEdge(name string) error {
 	switch name {
 	case environment.EdgeProject:
 		m.ResetProject()
+		return nil
+	case environment.EdgeDeploymentTarget:
+		m.ResetDeploymentTarget()
 		return nil
 	}
 	return fmt.Errorf("unknown Environment edge %s", name)
@@ -3128,23 +4120,26 @@ func (m *UserMutation) ResetEdge(name string) error {
 // WorkspaceMutation represents an operation that mutates the Workspace nodes in the graph.
 type WorkspaceMutation struct {
 	config
-	op                 Op
-	typ                string
-	id                 *uuid.UUID
-	name               *string
-	slug               *string
-	created_at         *time.Time
-	updated_at         *time.Time
-	clearedFields      map[string]struct{}
-	memberships        map[uuid.UUID]struct{}
-	removedmemberships map[uuid.UUID]struct{}
-	clearedmemberships bool
-	projects           map[uuid.UUID]struct{}
-	removedprojects    map[uuid.UUID]struct{}
-	clearedprojects    bool
-	done               bool
-	oldValue           func(context.Context) (*Workspace, error)
-	predicates         []predicate.Workspace
+	op                        Op
+	typ                       string
+	id                        *uuid.UUID
+	name                      *string
+	slug                      *string
+	created_at                *time.Time
+	updated_at                *time.Time
+	clearedFields             map[string]struct{}
+	memberships               map[uuid.UUID]struct{}
+	removedmemberships        map[uuid.UUID]struct{}
+	clearedmemberships        bool
+	projects                  map[uuid.UUID]struct{}
+	removedprojects           map[uuid.UUID]struct{}
+	clearedprojects           bool
+	deployment_targets        map[uuid.UUID]struct{}
+	removeddeployment_targets map[uuid.UUID]struct{}
+	cleareddeployment_targets bool
+	done                      bool
+	oldValue                  func(context.Context) (*Workspace, error)
+	predicates                []predicate.Workspace
 }
 
 var _ ent.Mutation = (*WorkspaceMutation)(nil)
@@ -3503,6 +4498,60 @@ func (m *WorkspaceMutation) ResetProjects() {
 	m.removedprojects = nil
 }
 
+// AddDeploymentTargetIDs adds the "deployment_targets" edge to the DeploymentTarget entity by ids.
+func (m *WorkspaceMutation) AddDeploymentTargetIDs(ids ...uuid.UUID) {
+	if m.deployment_targets == nil {
+		m.deployment_targets = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		m.deployment_targets[ids[i]] = struct{}{}
+	}
+}
+
+// ClearDeploymentTargets clears the "deployment_targets" edge to the DeploymentTarget entity.
+func (m *WorkspaceMutation) ClearDeploymentTargets() {
+	m.cleareddeployment_targets = true
+}
+
+// DeploymentTargetsCleared reports if the "deployment_targets" edge to the DeploymentTarget entity was cleared.
+func (m *WorkspaceMutation) DeploymentTargetsCleared() bool {
+	return m.cleareddeployment_targets
+}
+
+// RemoveDeploymentTargetIDs removes the "deployment_targets" edge to the DeploymentTarget entity by IDs.
+func (m *WorkspaceMutation) RemoveDeploymentTargetIDs(ids ...uuid.UUID) {
+	if m.removeddeployment_targets == nil {
+		m.removeddeployment_targets = make(map[uuid.UUID]struct{})
+	}
+	for i := range ids {
+		delete(m.deployment_targets, ids[i])
+		m.removeddeployment_targets[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedDeploymentTargets returns the removed IDs of the "deployment_targets" edge to the DeploymentTarget entity.
+func (m *WorkspaceMutation) RemovedDeploymentTargetsIDs() (ids []uuid.UUID) {
+	for id := range m.removeddeployment_targets {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// DeploymentTargetsIDs returns the "deployment_targets" edge IDs in the mutation.
+func (m *WorkspaceMutation) DeploymentTargetsIDs() (ids []uuid.UUID) {
+	for id := range m.deployment_targets {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetDeploymentTargets resets all changes to the "deployment_targets" edge.
+func (m *WorkspaceMutation) ResetDeploymentTargets() {
+	m.deployment_targets = nil
+	m.cleareddeployment_targets = false
+	m.removeddeployment_targets = nil
+}
+
 // Where appends a list predicates to the WorkspaceMutation builder.
 func (m *WorkspaceMutation) Where(ps ...predicate.Workspace) {
 	m.predicates = append(m.predicates, ps...)
@@ -3687,12 +4736,15 @@ func (m *WorkspaceMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *WorkspaceMutation) AddedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.memberships != nil {
 		edges = append(edges, workspace.EdgeMemberships)
 	}
 	if m.projects != nil {
 		edges = append(edges, workspace.EdgeProjects)
+	}
+	if m.deployment_targets != nil {
+		edges = append(edges, workspace.EdgeDeploymentTargets)
 	}
 	return edges
 }
@@ -3713,18 +4765,27 @@ func (m *WorkspaceMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case workspace.EdgeDeploymentTargets:
+		ids := make([]ent.Value, 0, len(m.deployment_targets))
+		for id := range m.deployment_targets {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *WorkspaceMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.removedmemberships != nil {
 		edges = append(edges, workspace.EdgeMemberships)
 	}
 	if m.removedprojects != nil {
 		edges = append(edges, workspace.EdgeProjects)
+	}
+	if m.removeddeployment_targets != nil {
+		edges = append(edges, workspace.EdgeDeploymentTargets)
 	}
 	return edges
 }
@@ -3745,18 +4806,27 @@ func (m *WorkspaceMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case workspace.EdgeDeploymentTargets:
+		ids := make([]ent.Value, 0, len(m.removeddeployment_targets))
+		for id := range m.removeddeployment_targets {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *WorkspaceMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.clearedmemberships {
 		edges = append(edges, workspace.EdgeMemberships)
 	}
 	if m.clearedprojects {
 		edges = append(edges, workspace.EdgeProjects)
+	}
+	if m.cleareddeployment_targets {
+		edges = append(edges, workspace.EdgeDeploymentTargets)
 	}
 	return edges
 }
@@ -3769,6 +4839,8 @@ func (m *WorkspaceMutation) EdgeCleared(name string) bool {
 		return m.clearedmemberships
 	case workspace.EdgeProjects:
 		return m.clearedprojects
+	case workspace.EdgeDeploymentTargets:
+		return m.cleareddeployment_targets
 	}
 	return false
 }
@@ -3790,6 +4862,9 @@ func (m *WorkspaceMutation) ResetEdge(name string) error {
 		return nil
 	case workspace.EdgeProjects:
 		m.ResetProjects()
+		return nil
+	case workspace.EdgeDeploymentTargets:
+		m.ResetDeploymentTargets()
 		return nil
 	}
 	return fmt.Errorf("unknown Workspace edge %s", name)

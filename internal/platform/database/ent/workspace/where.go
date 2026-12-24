@@ -332,6 +332,29 @@ func HasProjectsWith(preds ...predicate.Project) predicate.Workspace {
 	})
 }
 
+// HasDeploymentTargets applies the HasEdge predicate on the "deployment_targets" edge.
+func HasDeploymentTargets() predicate.Workspace {
+	return predicate.Workspace(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, DeploymentTargetsTable, DeploymentTargetsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasDeploymentTargetsWith applies the HasEdge predicate on the "deployment_targets" edge with a given conditions (other predicates).
+func HasDeploymentTargetsWith(preds ...predicate.DeploymentTarget) predicate.Workspace {
+	return predicate.Workspace(func(s *sql.Selector) {
+		step := newDeploymentTargetsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.Workspace) predicate.Workspace {
 	return predicate.Workspace(sql.AndPredicates(predicates...))

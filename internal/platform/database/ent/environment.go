@@ -9,6 +9,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/google/uuid"
@@ -21,6 +22,8 @@ type Environment struct {
 	ID uuid.UUID `json:"id,omitempty"`
 	// ProjectID holds the value of the "project_id" field.
 	ProjectID uuid.UUID `json:"project_id,omitempty"`
+	// DeploymentTargetID holds the value of the "deployment_target_id" field.
+	DeploymentTargetID *uuid.UUID `json:"deployment_target_id,omitempty"`
 	// Name holds the value of the "name" field.
 	Name string `json:"name,omitempty"`
 	// Slug holds the value of the "slug" field.
@@ -43,9 +46,11 @@ type Environment struct {
 type EnvironmentEdges struct {
 	// Project holds the value of the project edge.
 	Project *Project `json:"project,omitempty"`
+	// DeploymentTarget holds the value of the deployment_target edge.
+	DeploymentTarget *DeploymentTarget `json:"deployment_target,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes [2]bool
 }
 
 // ProjectOrErr returns the Project value or an error if the edge
@@ -59,11 +64,24 @@ func (e EnvironmentEdges) ProjectOrErr() (*Project, error) {
 	return nil, &NotLoadedError{edge: "project"}
 }
 
+// DeploymentTargetOrErr returns the DeploymentTarget value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e EnvironmentEdges) DeploymentTargetOrErr() (*DeploymentTarget, error) {
+	if e.DeploymentTarget != nil {
+		return e.DeploymentTarget, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: deploymenttarget.Label}
+	}
+	return nil, &NotLoadedError{edge: "deployment_target"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*Environment) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case environment.FieldDeploymentTargetID:
+			values[i] = &sql.NullScanner{S: new(uuid.UUID)}
 		case environment.FieldName, environment.FieldSlug, environment.FieldDescription:
 			values[i] = new(sql.NullString)
 		case environment.FieldCreatedAt, environment.FieldUpdatedAt, environment.FieldArchivedAt:
@@ -96,6 +114,13 @@ func (_m *Environment) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field project_id", values[i])
 			} else if value != nil {
 				_m.ProjectID = *value
+			}
+		case environment.FieldDeploymentTargetID:
+			if value, ok := values[i].(*sql.NullScanner); !ok {
+				return fmt.Errorf("unexpected type %T for field deployment_target_id", values[i])
+			} else if value.Valid {
+				_m.DeploymentTargetID = new(uuid.UUID)
+				*_m.DeploymentTargetID = *value.S.(*uuid.UUID)
 			}
 		case environment.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -152,6 +177,11 @@ func (_m *Environment) QueryProject() *ProjectQuery {
 	return NewEnvironmentClient(_m.config).QueryProject(_m)
 }
 
+// QueryDeploymentTarget queries the "deployment_target" edge of the Environment entity.
+func (_m *Environment) QueryDeploymentTarget() *DeploymentTargetQuery {
+	return NewEnvironmentClient(_m.config).QueryDeploymentTarget(_m)
+}
+
 // Update returns a builder for updating this Environment.
 // Note that you need to call Environment.Unwrap() before calling this method if this Environment
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -177,6 +207,11 @@ func (_m *Environment) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("project_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ProjectID))
+	builder.WriteString(", ")
+	if v := _m.DeploymentTargetID; v != nil {
+		builder.WriteString("deployment_target_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("name=")
 	builder.WriteString(_m.Name)

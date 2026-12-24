@@ -21,6 +21,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/auth"
 	"github.com/codify-studios/swellfin/internal/modules/environments"
 	"github.com/codify-studios/swellfin/internal/modules/projects"
+	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
@@ -125,6 +126,7 @@ func newDistributedTestNode(
 		workspaceService,
 		projectService,
 		environments.NewService(store.Client, workspaceService),
+		targets.NewService(store.Client, workspaceService),
 	)
 
 	// Start the actual production realtime service with

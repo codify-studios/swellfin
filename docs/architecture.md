@@ -55,25 +55,25 @@ Engine and Podman.
 
 ## 3. Resource model and authorization
 
-Workspace owns targets and credential records. Project owns environments.
-An environment has an explicit target binding. Each build resolves an
+Workspaces own deployment target records and, once implemented, credential records. Projects own environments.
+An environment has an optional, explicit target binding. Each build resolves an
 immutable source revision and produces an artifact or a multi-service
 artifact set. Each deployment revision pins artifact digests, environment,
 target and configuration/secret versions.
 
 These names describe logical boundaries, not frozen database schemas.
-Existing project/environment archival rules remain authoritative.
+Existing project/environment archival rules remain authoritative. The implemented target model uses stable UUIDs, immutable workspace ownership and provider kind, workspace-scoped reserved slugs, and an archival timestamp. Environment bindings are nullable and validated against workspace ownership and active lifecycle state. A target referenced by any active or archived environment cannot be archived. See [Deployment Targets](deployment-targets.md) for the current model and RPC contract.
 Deletion of resources with dependent bindings, artifacts or revisions
 must be explicitly designed and protected; never cascade into data loss.
 
-The backend authenticates and authorizes every operation. Start target
-administration with owner/admin permissions and member/viewer read access
-within their workspace. Credential access and destructive operations require
+The backend authenticates and authorizes every operation. Target administration requires owner/admin permissions; members and viewers have read access within their workspace. Credential access and destructive operations require
 separate least-privilege policy. Do not trust client-supplied actor identity.
 Create new audit events in the same SQL transaction as required mutations.
 Publish small authoritatively scoped realtime invalidations after commit.
 
 ## 4. Connectivity and capability checks
+
+The current target foundation registers Docker Engine and Podman metadata only. The following connectivity and capability design remains planned (#11, #35 and #36); a target registration is not evidence that a host is connected, healthy or able to deploy.
 
 Agent-first connectivity for managed hosts: an outbound TLS connection,
 one-time enrollment token, rotating scoped machine credentials, authenticated
@@ -234,12 +234,12 @@ redaction and backpressure. Audit events remain separate from telemetry.
 
 ## 11. Implementation and release gates
 
-1. Provider-independent target metadata and environment binding (#9).
+1. Provider-independent target metadata and environment binding (#9, implemented).
 2. Credentials (#11), River jobs, enrollment protocol and read-only probes.
 3. Git provider (#10), persisted changes/notifications, OCI registry and isolated workers.
 4. BuildKit Dockerfile/Containerfile (#12), Compose build, Railpack, import and supply-chain evidence.
 5. Docker/Podman revisions (#13), Compose deployment, runtime management (#14), Traefik and policy automation.
-6. Observability (#15), audit UI (#16), release verification (#17).
+6. Observability (#15), audit UI (#16), final frontend design and usability polish, release verification (#17).
 7. Kubernetes, Flux, CNB, external providers and stronger isolation as later milestones.
 
 Complete remaining membership/administration audit work (#3) before public

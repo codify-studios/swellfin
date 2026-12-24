@@ -45,7 +45,16 @@ func (r *Router) handleRPC(
 		"environment.update",
 		"environment.archive",
 		"environment.restore",
-		"environment.delete":
+		"environment.delete",
+		"target.providers",
+		"target.list",
+		"target.get",
+		"target.create",
+		"target.update",
+		"target.archive",
+		"target.restore",
+		"environment.bindTarget",
+		"environment.unbindTarget":
 
 		method = event.Method
 	}
@@ -74,11 +83,13 @@ func (r *Router) handleRPC(
 			status = "method_not_found"
 
 		case errors.Is(err, errProjectNotFound),
-			errors.Is(err, errEnvironmentNotFound):
+			errors.Is(err, errEnvironmentNotFound),
+			errors.Is(err, errTargetNotFound):
 			status = "not_found"
 
 		case errors.Is(err, errProjectConflict),
-			errors.Is(err, errEnvironmentConflict):
+			errors.Is(err, errEnvironmentConflict),
+			errors.Is(err, errTargetConflict):
 			status = "conflict"
 
 		case err != nil:
@@ -223,6 +234,71 @@ func (r *Router) handleRPC(
 
 	case "environment.delete":
 		return r.deleteEnvironment(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "target.providers":
+		return r.listTargetProviders(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "target.list":
+		return r.listTargets(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "target.get":
+		return r.getTarget(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "target.create":
+		return r.createTarget(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "target.update":
+		return r.updateTarget(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "target.archive":
+		return r.setTargetArchived(
+			ctx,
+			userID,
+			event.Data,
+			true,
+		)
+
+	case "target.restore":
+		return r.setTargetArchived(
+			ctx,
+			userID,
+			event.Data,
+			false,
+		)
+
+	case "environment.bindTarget":
+		return r.bindEnvironmentTarget(
+			ctx,
+			userID,
+			event.Data,
+		)
+
+	case "environment.unbindTarget":
+		return r.unbindEnvironmentTarget(
 			ctx,
 			userID,
 			event.Data,

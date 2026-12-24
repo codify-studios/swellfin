@@ -25,6 +25,7 @@ import {
   type DeleteProjectInput,
   type Project,
 } from "@/lib/projects";
+import { targetQueryKey } from "@/lib/targets";
 import { cn } from "@/lib/utils";
 import { useRealtime } from "@/providers/realtime-context";
 import { useWorkspace } from "@/providers/workspace-context";
@@ -458,6 +459,10 @@ function ProjectDetailsScreen({ userId, workspaceId, projectId }: ProjectDetails
 
               void queryClient.invalidateQueries({
                 queryKey: environmentProjectQueryKey(userId, workspaceId, projectId),
+              });
+
+              void queryClient.invalidateQueries({
+                queryKey: targetQueryKey(userId, workspaceId),
               });
             }}
             className="rounded-md"

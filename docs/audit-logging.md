@@ -25,6 +25,12 @@ operational structured logs.
 | `environment.archived` | User | Environment | Workspace |
 | `environment.restored` | User | Environment | Workspace |
 | `environment.deleted` | User | Environment | Workspace |
+| `target.created` | User | Deployment target | Workspace |
+| `target.updated` | User | Deployment target | Workspace |
+| `target.archived` | User | Deployment target | Workspace |
+| `target.restored` | User | Deployment target | Workspace |
+| `environment.target.bound` | User | Environment | Workspace |
+| `environment.target.unbound` | User | Environment | Workspace |
 
 Workspace membership changes and additional administrative
 operations must introduce corresponding audit events alongside
@@ -67,8 +73,9 @@ the same request ID.
 
 ### Database Operations
 
-Initial setup and project and environment mutations persist
-their required audit events within the same database transaction.
+Initial setup, project mutations, environment mutations and deployment
+target mutations persist their required audit events within the same
+database transaction.
 
 If audit persistence fails, the operation must be rolled back.
 
@@ -175,6 +182,35 @@ Permanent environment deletion preserves existing audit history.
 Reusing a deleted environment's slug creates a new resource identifier.
 
 See [Environment Lifecycle](environment-lifecycle.md) for details.
+
+### Deployment Target Management
+
+Target mutations use the resource type `deployment_target` and record
+`target.created`, `target.updated`, `target.archived` or
+`target.restored`. Successful assignment or replacement of an
+environment target records `environment.target.bound`; removal records
+`environment.target.unbound`. Binding events use resource type
+`environment` and the environment identifier, not the target identifier.
+
+Each event contains the actor, workspace and affected resource IDs,
+success outcome and, for RPC requests, the server-generated request ID.
+The existing audit schema does not record previous/new target IDs or
+configuration diffs on binding events. No endpoints, credential values,
+provider configuration or raw request bodies are stored.
+
+Only workspace owners and administrators may mutate targets or bindings.
+Binding changes require an active project and environment; a target
+must belong to the same workspace and be active. A referenced target
+cannot be archived, including when its referencing environment is
+archived. Rejected requests and no-op changes do not create successful
+audit events.
+
+Audit persistence failure rolls back the state change, and no event is
+published. Broker failures after commit do not roll back either the
+mutation or its audit record.
+
+See [Deployment Targets](deployment-targets.md) for lifecycle and
+binding behavior.
 
 ### Authentication
 
@@ -301,5 +337,9 @@ Audit functionality is covered by Go unit and integration tests:
 - Transactional environment mutation auditing and rollback
 - Preservation of environment audit history after deletion
 - Environment authorization, no-op behavior and request correlation
+- Target and environment binding audit validation, transaction rollback and request correlation
+- No additional audit events for unchanged target metadata, lifecycle or assignments
+- Concurrent target archival and environment binding
+- Cross-workspace target isolation and preservation of committed state when publication fails
 
 Integration tests must use an isolated test database.

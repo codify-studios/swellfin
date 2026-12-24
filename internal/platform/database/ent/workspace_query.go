@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
@@ -23,13 +24,14 @@ import (
 // WorkspaceQuery is the builder for querying Workspace entities.
 type WorkspaceQuery struct {
 	config
-	ctx             *QueryContext
-	order           []workspace.OrderOption
-	inters          []Interceptor
-	predicates      []predicate.Workspace
-	withMemberships *WorkspaceMembershipQuery
-	withProjects    *ProjectQuery
-	modifiers       []func(*sql.Selector)
+	ctx                   *QueryContext
+	order                 []workspace.OrderOption
+	inters                []Interceptor
+	predicates            []predicate.Workspace
+	withMemberships       *WorkspaceMembershipQuery
+	withProjects          *ProjectQuery
+	withDeploymentTargets *DeploymentTargetQuery
+	modifiers             []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -103,6 +105,28 @@ func (_q *WorkspaceQuery) QueryProjects() *ProjectQuery {
 			sqlgraph.From(workspace.Table, workspace.FieldID, selector),
 			sqlgraph.To(project.Table, project.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, workspace.ProjectsTable, workspace.ProjectsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryDeploymentTargets chains the current query on the "deployment_targets" edge.
+func (_q *WorkspaceQuery) QueryDeploymentTargets() *DeploymentTargetQuery {
+	query := (&DeploymentTargetClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(workspace.Table, workspace.FieldID, selector),
+			sqlgraph.To(deploymenttarget.Table, deploymenttarget.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, workspace.DeploymentTargetsTable, workspace.DeploymentTargetsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -297,13 +321,14 @@ func (_q *WorkspaceQuery) Clone() *WorkspaceQuery {
 		return nil
 	}
 	return &WorkspaceQuery{
-		config:          _q.config,
-		ctx:             _q.ctx.Clone(),
-		order:           append([]workspace.OrderOption{}, _q.order...),
-		inters:          append([]Interceptor{}, _q.inters...),
-		predicates:      append([]predicate.Workspace{}, _q.predicates...),
-		withMemberships: _q.withMemberships.Clone(),
-		withProjects:    _q.withProjects.Clone(),
+		config:                _q.config,
+		ctx:                   _q.ctx.Clone(),
+		order:                 append([]workspace.OrderOption{}, _q.order...),
+		inters:                append([]Interceptor{}, _q.inters...),
+		predicates:            append([]predicate.Workspace{}, _q.predicates...),
+		withMemberships:       _q.withMemberships.Clone(),
+		withProjects:          _q.withProjects.Clone(),
+		withDeploymentTargets: _q.withDeploymentTargets.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -329,6 +354,17 @@ func (_q *WorkspaceQuery) WithProjects(opts ...func(*ProjectQuery)) *WorkspaceQu
 		opt(query)
 	}
 	_q.withProjects = query
+	return _q
+}
+
+// WithDeploymentTargets tells the query-builder to eager-load the nodes that are connected to
+// the "deployment_targets" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *WorkspaceQuery) WithDeploymentTargets(opts ...func(*DeploymentTargetQuery)) *WorkspaceQuery {
+	query := (&DeploymentTargetClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withDeploymentTargets = query
 	return _q
 }
 
@@ -410,9 +446,10 @@ func (_q *WorkspaceQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Wo
 	var (
 		nodes       = []*Workspace{}
 		_spec       = _q.querySpec()
-		loadedTypes = [2]bool{
+		loadedTypes = [3]bool{
 			_q.withMemberships != nil,
 			_q.withProjects != nil,
+			_q.withDeploymentTargets != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -447,6 +484,15 @@ func (_q *WorkspaceQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Wo
 		if err := _q.loadProjects(ctx, query, nodes,
 			func(n *Workspace) { n.Edges.Projects = []*Project{} },
 			func(n *Workspace, e *Project) { n.Edges.Projects = append(n.Edges.Projects, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withDeploymentTargets; query != nil {
+		if err := _q.loadDeploymentTargets(ctx, query, nodes,
+			func(n *Workspace) { n.Edges.DeploymentTargets = []*DeploymentTarget{} },
+			func(n *Workspace, e *DeploymentTarget) {
+				n.Edges.DeploymentTargets = append(n.Edges.DeploymentTargets, e)
+			}); err != nil {
 			return nil, err
 		}
 	}
@@ -498,6 +544,36 @@ func (_q *WorkspaceQuery) loadProjects(ctx context.Context, query *ProjectQuery,
 	}
 	query.Where(predicate.Project(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(workspace.ProjectsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.WorkspaceID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "workspace_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *WorkspaceQuery) loadDeploymentTargets(ctx context.Context, query *DeploymentTargetQuery, nodes []*Workspace, init func(*Workspace), assign func(*Workspace, *DeploymentTarget)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[uuid.UUID]*Workspace)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(deploymenttarget.FieldWorkspaceID)
+	}
+	query.Where(predicate.DeploymentTarget(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(workspace.DeploymentTargetsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

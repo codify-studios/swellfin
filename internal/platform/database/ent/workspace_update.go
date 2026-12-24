@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
@@ -95,6 +96,21 @@ func (_u *WorkspaceUpdate) AddProjects(v ...*Project) *WorkspaceUpdate {
 	return _u.AddProjectIDs(ids...)
 }
 
+// AddDeploymentTargetIDs adds the "deployment_targets" edge to the DeploymentTarget entity by IDs.
+func (_u *WorkspaceUpdate) AddDeploymentTargetIDs(ids ...uuid.UUID) *WorkspaceUpdate {
+	_u.mutation.AddDeploymentTargetIDs(ids...)
+	return _u
+}
+
+// AddDeploymentTargets adds the "deployment_targets" edges to the DeploymentTarget entity.
+func (_u *WorkspaceUpdate) AddDeploymentTargets(v ...*DeploymentTarget) *WorkspaceUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDeploymentTargetIDs(ids...)
+}
+
 // Mutation returns the WorkspaceMutation object of the builder.
 func (_u *WorkspaceUpdate) Mutation() *WorkspaceMutation {
 	return _u.mutation
@@ -140,6 +156,27 @@ func (_u *WorkspaceUpdate) RemoveProjects(v ...*Project) *WorkspaceUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveProjectIDs(ids...)
+}
+
+// ClearDeploymentTargets clears all "deployment_targets" edges to the DeploymentTarget entity.
+func (_u *WorkspaceUpdate) ClearDeploymentTargets() *WorkspaceUpdate {
+	_u.mutation.ClearDeploymentTargets()
+	return _u
+}
+
+// RemoveDeploymentTargetIDs removes the "deployment_targets" edge to DeploymentTarget entities by IDs.
+func (_u *WorkspaceUpdate) RemoveDeploymentTargetIDs(ids ...uuid.UUID) *WorkspaceUpdate {
+	_u.mutation.RemoveDeploymentTargetIDs(ids...)
+	return _u
+}
+
+// RemoveDeploymentTargets removes "deployment_targets" edges to DeploymentTarget entities.
+func (_u *WorkspaceUpdate) RemoveDeploymentTargets(v ...*DeploymentTarget) *WorkspaceUpdate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDeploymentTargetIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -304,6 +341,51 @@ func (_u *WorkspaceUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.DeploymentTargetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   workspace.DeploymentTargetsTable,
+			Columns: []string{workspace.DeploymentTargetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(deploymenttarget.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDeploymentTargetsIDs(); len(nodes) > 0 && !_u.mutation.DeploymentTargetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   workspace.DeploymentTargetsTable,
+			Columns: []string{workspace.DeploymentTargetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(deploymenttarget.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DeploymentTargetsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   workspace.DeploymentTargetsTable,
+			Columns: []string{workspace.DeploymentTargetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(deploymenttarget.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{workspace.Label}
@@ -388,6 +470,21 @@ func (_u *WorkspaceUpdateOne) AddProjects(v ...*Project) *WorkspaceUpdateOne {
 	return _u.AddProjectIDs(ids...)
 }
 
+// AddDeploymentTargetIDs adds the "deployment_targets" edge to the DeploymentTarget entity by IDs.
+func (_u *WorkspaceUpdateOne) AddDeploymentTargetIDs(ids ...uuid.UUID) *WorkspaceUpdateOne {
+	_u.mutation.AddDeploymentTargetIDs(ids...)
+	return _u
+}
+
+// AddDeploymentTargets adds the "deployment_targets" edges to the DeploymentTarget entity.
+func (_u *WorkspaceUpdateOne) AddDeploymentTargets(v ...*DeploymentTarget) *WorkspaceUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDeploymentTargetIDs(ids...)
+}
+
 // Mutation returns the WorkspaceMutation object of the builder.
 func (_u *WorkspaceUpdateOne) Mutation() *WorkspaceMutation {
 	return _u.mutation
@@ -433,6 +530,27 @@ func (_u *WorkspaceUpdateOne) RemoveProjects(v ...*Project) *WorkspaceUpdateOne 
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveProjectIDs(ids...)
+}
+
+// ClearDeploymentTargets clears all "deployment_targets" edges to the DeploymentTarget entity.
+func (_u *WorkspaceUpdateOne) ClearDeploymentTargets() *WorkspaceUpdateOne {
+	_u.mutation.ClearDeploymentTargets()
+	return _u
+}
+
+// RemoveDeploymentTargetIDs removes the "deployment_targets" edge to DeploymentTarget entities by IDs.
+func (_u *WorkspaceUpdateOne) RemoveDeploymentTargetIDs(ids ...uuid.UUID) *WorkspaceUpdateOne {
+	_u.mutation.RemoveDeploymentTargetIDs(ids...)
+	return _u
+}
+
+// RemoveDeploymentTargets removes "deployment_targets" edges to DeploymentTarget entities.
+func (_u *WorkspaceUpdateOne) RemoveDeploymentTargets(v ...*DeploymentTarget) *WorkspaceUpdateOne {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDeploymentTargetIDs(ids...)
 }
 
 // Where appends a list predicates to the WorkspaceUpdate builder.
@@ -620,6 +738,51 @@ func (_u *WorkspaceUpdateOne) sqlSave(ctx context.Context) (_node *Workspace, er
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(project.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DeploymentTargetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   workspace.DeploymentTargetsTable,
+			Columns: []string{workspace.DeploymentTargetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(deploymenttarget.FieldID, field.TypeUUID),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDeploymentTargetsIDs(); len(nodes) > 0 && !_u.mutation.DeploymentTargetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   workspace.DeploymentTargetsTable,
+			Columns: []string{workspace.DeploymentTargetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(deploymenttarget.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DeploymentTargetsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   workspace.DeploymentTargetsTable,
+			Columns: []string{workspace.DeploymentTargetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(deploymenttarget.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

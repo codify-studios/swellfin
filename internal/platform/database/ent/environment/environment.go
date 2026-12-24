@@ -17,6 +17,8 @@ const (
 	FieldID = "id"
 	// FieldProjectID holds the string denoting the project_id field in the database.
 	FieldProjectID = "project_id"
+	// FieldDeploymentTargetID holds the string denoting the deployment_target_id field in the database.
+	FieldDeploymentTargetID = "deployment_target_id"
 	// FieldName holds the string denoting the name field in the database.
 	FieldName = "name"
 	// FieldSlug holds the string denoting the slug field in the database.
@@ -31,6 +33,8 @@ const (
 	FieldArchivedAt = "archived_at"
 	// EdgeProject holds the string denoting the project edge name in mutations.
 	EdgeProject = "project"
+	// EdgeDeploymentTarget holds the string denoting the deployment_target edge name in mutations.
+	EdgeDeploymentTarget = "deployment_target"
 	// Table holds the table name of the environment in the database.
 	Table = "environments"
 	// ProjectTable is the table that holds the project relation/edge.
@@ -40,12 +44,20 @@ const (
 	ProjectInverseTable = "projects"
 	// ProjectColumn is the table column denoting the project relation/edge.
 	ProjectColumn = "project_id"
+	// DeploymentTargetTable is the table that holds the deployment_target relation/edge.
+	DeploymentTargetTable = "environments"
+	// DeploymentTargetInverseTable is the table name for the DeploymentTarget entity.
+	// It exists in this package in order to avoid circular dependency with the "deploymenttarget" package.
+	DeploymentTargetInverseTable = "deployment_targets"
+	// DeploymentTargetColumn is the table column denoting the deployment_target relation/edge.
+	DeploymentTargetColumn = "deployment_target_id"
 )
 
 // Columns holds all SQL columns for environment fields.
 var Columns = []string{
 	FieldID,
 	FieldProjectID,
+	FieldDeploymentTargetID,
 	FieldName,
 	FieldSlug,
 	FieldDescription,
@@ -96,6 +108,11 @@ func ByProjectID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldProjectID, opts...).ToFunc()
 }
 
+// ByDeploymentTargetID orders the results by the deployment_target_id field.
+func ByDeploymentTargetID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDeploymentTargetID, opts...).ToFunc()
+}
+
 // ByName orders the results by the name field.
 func ByName(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldName, opts...).ToFunc()
@@ -132,10 +149,24 @@ func ByProjectField(field string, opts ...sql.OrderTermOption) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newProjectStep(), sql.OrderByField(field, opts...))
 	}
 }
+
+// ByDeploymentTargetField orders the results by deployment_target field.
+func ByDeploymentTargetField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newDeploymentTargetStep(), sql.OrderByField(field, opts...))
+	}
+}
 func newProjectStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ProjectInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2O, true, ProjectTable, ProjectColumn),
+	)
+}
+func newDeploymentTargetStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(DeploymentTargetInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, DeploymentTargetTable, DeploymentTargetColumn),
 	)
 }

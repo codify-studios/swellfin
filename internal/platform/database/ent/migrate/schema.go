@@ -34,6 +34,39 @@ var (
 			},
 		},
 	}
+	// DeploymentTargetsColumns holds the columns for the "deployment_targets" table.
+	DeploymentTargetsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "name", Type: field.TypeString, Size: 120},
+		{Name: "slug", Type: field.TypeString, Size: 63},
+		{Name: "description", Type: field.TypeString, Size: 1000, Default: ""},
+		{Name: "provider", Type: field.TypeEnum, Enums: []string{"docker", "podman"}},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "archived_at", Type: field.TypeTime, Nullable: true},
+		{Name: "workspace_id", Type: field.TypeUUID},
+	}
+	// DeploymentTargetsTable holds the schema information for the "deployment_targets" table.
+	DeploymentTargetsTable = &schema.Table{
+		Name:       "deployment_targets",
+		Columns:    DeploymentTargetsColumns,
+		PrimaryKey: []*schema.Column{DeploymentTargetsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "deployment_targets_workspaces_deployment_targets",
+				Columns:    []*schema.Column{DeploymentTargetsColumns[8]},
+				RefColumns: []*schema.Column{WorkspacesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "deploymenttarget_workspace_id_slug",
+				Unique:  true,
+				Columns: []*schema.Column{DeploymentTargetsColumns[8], DeploymentTargetsColumns[2]},
+			},
+		},
+	}
 	// EnvironmentsColumns holds the columns for the "environments" table.
 	EnvironmentsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID},
@@ -43,6 +76,7 @@ var (
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
 		{Name: "archived_at", Type: field.TypeTime, Nullable: true},
+		{Name: "deployment_target_id", Type: field.TypeUUID, Nullable: true},
 		{Name: "project_id", Type: field.TypeUUID},
 	}
 	// EnvironmentsTable holds the schema information for the "environments" table.
@@ -52,8 +86,14 @@ var (
 		PrimaryKey: []*schema.Column{EnvironmentsColumns[0]},
 		ForeignKeys: []*schema.ForeignKey{
 			{
-				Symbol:     "environments_projects_environments",
+				Symbol:     "environments_deployment_targets_environments",
 				Columns:    []*schema.Column{EnvironmentsColumns[7]},
+				RefColumns: []*schema.Column{DeploymentTargetsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "environments_projects_environments",
+				Columns:    []*schema.Column{EnvironmentsColumns[8]},
 				RefColumns: []*schema.Column{ProjectsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
@@ -62,7 +102,12 @@ var (
 			{
 				Name:    "environment_project_id_slug",
 				Unique:  true,
-				Columns: []*schema.Column{EnvironmentsColumns[7], EnvironmentsColumns[2]},
+				Columns: []*schema.Column{EnvironmentsColumns[8], EnvironmentsColumns[2]},
+			},
+			{
+				Name:    "environment_deployment_target_id",
+				Unique:  false,
+				Columns: []*schema.Column{EnvironmentsColumns[7]},
 			},
 		},
 	}
@@ -172,6 +217,7 @@ var (
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		AuditEventsTable,
+		DeploymentTargetsTable,
 		EnvironmentsTable,
 		ProjectsTable,
 		UsersTable,
@@ -181,7 +227,9 @@ var (
 )
 
 func init() {
-	EnvironmentsTable.ForeignKeys[0].RefTable = ProjectsTable
+	DeploymentTargetsTable.ForeignKeys[0].RefTable = WorkspacesTable
+	EnvironmentsTable.ForeignKeys[0].RefTable = DeploymentTargetsTable
+	EnvironmentsTable.ForeignKeys[1].RefTable = ProjectsTable
 	ProjectsTable.ForeignKeys[0].RefTable = WorkspacesTable
 	WorkspaceMembershipsTable.ForeignKeys[0].RefTable = UsersTable
 	WorkspaceMembershipsTable.ForeignKeys[1].RefTable = WorkspacesTable

@@ -3,6 +3,7 @@ import { State } from "centrifuge";
 import {
   ArchiveIcon,
   LayersIcon,
+  ServerIcon,
   PencilIcon,
   PlusIcon,
   RefreshCwIcon,
@@ -20,11 +21,14 @@ import {
   EnvironmentLifecycleDialog,
   type EnvironmentLifecycleAction,
 } from "@/components/environments/environment-lifecycle-dialog";
+import { EnvironmentTargetDialog } from "@/components/environments/environment-target-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   archiveEnvironment,
+  bindEnvironmentTarget,
+  unbindEnvironmentTarget,
   createEnvironment,
   deleteEnvironment,
   environmentListQueryKey,
@@ -37,6 +41,12 @@ import {
   type Environment,
 } from "@/lib/environments";
 import type { Project } from "@/lib/projects";
+import {
+  listTargets,
+  retryTargetQuery,
+  targetListQueryKey,
+  targetProviderLabel,
+} from "@/lib/targets";
 import { cn } from "@/lib/utils";
 import { useRealtime } from "@/providers/realtime-context";
 
@@ -52,6 +62,7 @@ type ProjectEnvironmentsProps = {
 type EnvironmentDialog =
   | { kind: "create" }
   | { kind: "edit"; environment: Environment }
+  | { kind: "target"; environment: Environment }
   | {
       kind: "lifecycle";
       action: EnvironmentLifecycleAction;
@@ -76,6 +87,15 @@ type MutationInput =
       action: "delete";
       environmentId: string;
       confirmationSlug: string;
+    }
+  | {
+      action: "bindTarget";
+      environmentId: string;
+      targetId: string;
+    }
+  | {
+      action: "unbindTarget";
+      environmentId: string;
     };
 
 const successMessages = {
@@ -84,6 +104,8 @@ const successMessages = {
   archive: "Environment archived.",
   restore: "Environment restored.",
   delete: "Environment permanently deleted.",
+  bindTarget: "Deployment target assigned.",
+  unbindTarget: "Deployment target assignment removed.",
 };
 
 function getListErrorMessage(error: unknown): string {
@@ -144,6 +166,15 @@ export function ProjectEnvironments({
     },
   });
 
+  const targetsQuery = useQuery({
+    queryKey: targetListQueryKey(userId, project.workspaceId),
+    queryFn: () => listTargets(client, project.workspaceId),
+    enabled: connected,
+    staleTime: 0,
+    gcTime: 0,
+    retry: retryTargetQuery,
+  });
+
   const mutation = useMutation<Environment | DeleteEnvironmentResult, unknown, MutationInput>({
     mutationFn: (input: MutationInput) => {
       if (client.state !== State.Connected) {
@@ -185,6 +216,27 @@ export function ProjectEnvironments({
             environmentId: input.environmentId,
           });
 
+        case "bindTarget":
+          if (!canManageLifecycle) {
+            throw new Error("Target management unavailable.");
+          }
+
+          return bindEnvironmentTarget(client, {
+            ...scope,
+            environmentId: input.environmentId,
+            targetId: input.targetId,
+          });
+
+        case "unbindTarget":
+          if (!canManageLifecycle) {
+            throw new Error("Target management unavailable.");
+          }
+
+          return unbindEnvironmentTarget(client, {
+            ...scope,
+            environmentId: input.environmentId,
+          });
+
         case "delete":
           return deleteEnvironment(client, {
             ...scope,
@@ -206,10 +258,16 @@ export function ProjectEnvironments({
       toast.success(successMessages[input.action]);
     },
 
-    onSettled: async () => {
+    onSettled: async (_result, _error, input) => {
       await queryClient.invalidateQueries({
         queryKey: environmentProjectQueryKey(userId, project.workspaceId, project.id),
       });
+
+      if (input.action === "bindTarget" || input.action === "unbindTarget") {
+        await queryClient.invalidateQueries({
+          queryKey: targetListQueryKey(userId, project.workspaceId),
+        });
+      }
     },
   });
 
@@ -248,7 +306,7 @@ export function ProjectEnvironments({
   };
 
   const handleFormSubmit = (values: EnvironmentFormValues) => {
-    if (!canMutate || !canEdit || !dialog || dialog.kind === "lifecycle") {
+    if (!canMutate || !canEdit || !dialog || (dialog.kind !== "create" && dialog.kind !== "edit")) {
       return;
     }
 
@@ -273,6 +331,46 @@ export function ProjectEnvironments({
       action: "update",
       environmentId: dialog.environment.id,
       values,
+    });
+  };
+
+  const handleTargetSubmit = (targetId: string | null) => {
+    if (
+      !canMutate ||
+      !canManageLifecycle ||
+      !dialog ||
+      dialog.kind !== "target" ||
+      !currentEnvironment ||
+      currentEnvironment.archivedAt !== null ||
+      currentEnvironment.updatedAt !== dialog.environment.updatedAt ||
+      currentEnvironment.deploymentTargetId !== dialog.environment.deploymentTargetId ||
+      currentEnvironment.deploymentTargetId === targetId ||
+      targetsQuery.isPending ||
+      targetsQuery.isFetching ||
+      targetsQuery.isError
+    ) {
+      return;
+    }
+
+    if (targetId === null) {
+      mutation.mutate({
+        action: "unbindTarget",
+        environmentId: currentEnvironment.id,
+      });
+
+      return;
+    }
+
+    if (
+      !targetsQuery.data?.some((target) => target.id === targetId && target.archivedAt === null)
+    ) {
+      return;
+    }
+
+    mutation.mutate({
+      action: "bindTarget",
+      environmentId: currentEnvironment.id,
+      targetId,
     });
   };
 
@@ -356,13 +454,21 @@ export function ProjectEnvironments({
             type="button"
             variant="outline"
             size="sm"
-            disabled={!connected || query.isFetching || mutation.isPending}
+            disabled={
+              !connected || query.isFetching || targetsQuery.isFetching || mutation.isPending
+            }
             className="rounded-md"
             onClick={() => {
               void query.refetch();
+              void targetsQuery.refetch();
             }}
           >
-            <RefreshCwIcon className={cn("size-4", query.isFetching && "animate-spin")} />
+            <RefreshCwIcon
+              className={cn(
+                "size-4",
+                (query.isFetching || targetsQuery.isFetching) && "animate-spin",
+              )}
+            />
             Refresh
           </Button>
         </div>
@@ -374,7 +480,7 @@ export function ProjectEnvironments({
           variant={archived ? "outline" : "default"}
           size="sm"
           aria-pressed={!archived}
-          disabled={mutation.isPending}
+          disabled={mutation.isPending || dialog !== null}
           className="rounded-md"
           onClick={() => {
             setArchived(false);
@@ -389,7 +495,7 @@ export function ProjectEnvironments({
           variant={archived ? "default" : "outline"}
           size="sm"
           aria-pressed={archived}
-          disabled={mutation.isPending}
+          disabled={mutation.isPending || dialog !== null}
           className="rounded-md"
           onClick={() => {
             setArchived(true);
@@ -453,103 +559,146 @@ export function ProjectEnvironments({
         </Card>
       ) : (
         <div className="space-y-3">
-          {query.data.map((environment) => (
-            <Card key={environment.id} className="rounded-md">
-              <CardContent className="flex flex-col gap-4 py-4 sm:flex-row sm:items-start sm:justify-between">
-                <div className="flex min-w-0 items-start gap-3">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-md border bg-muted">
-                    {archived ? (
-                      <ArchiveIcon className="size-5 text-muted-foreground" />
-                    ) : (
-                      <LayersIcon className="size-5" />
-                    )}
-                  </div>
+          {query.data.map((environment) => {
+            const target = targetsQuery.data?.find(
+              (item) => item.id === environment.deploymentTargetId,
+            );
 
-                  <div className="min-w-0 space-y-1">
-                    <h3 className="text-sm font-semibold wrap-break-word">{environment.name}</h3>
+            return (
+              <Card key={environment.id} className="rounded-md">
+                <CardContent className="flex flex-col gap-4 py-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-md border bg-muted">
+                      {archived ? (
+                        <ArchiveIcon className="size-5 text-muted-foreground" />
+                      ) : (
+                        <LayersIcon className="size-5" />
+                      )}
+                    </div>
 
-                    <p className="font-mono text-xs break-all text-muted-foreground">
-                      {environment.slug}
-                    </p>
+                    <div className="min-w-0 space-y-1">
+                      <h3 className="text-sm font-semibold wrap-break-word">{environment.name}</h3>
 
-                    {environment.description && (
-                      <p className="pt-1 text-sm leading-relaxed wrap-break-word whitespace-pre-wrap text-muted-foreground">
-                        {environment.description}
+                      <p className="font-mono text-xs break-all text-muted-foreground">
+                        {environment.slug}
                       </p>
-                    )}
+
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs text-muted-foreground">
+                        <ServerIcon className="size-3.5 shrink-0" />
+                        <span>Deployment target:</span>
+                        <span className="font-medium wrap-break-word text-foreground">
+                          {environment.deploymentTargetId === null
+                            ? "Not assigned"
+                            : targetsQuery.isError
+                              ? "Unavailable"
+                              : target
+                                ? `${target.name} (${targetProviderLabel(target.provider)})`
+                                : targetsQuery.isPending || targetsQuery.isFetching
+                                  ? "Loading..."
+                                  : "Unavailable"}
+                        </span>
+                      </div>
+
+                      {environment.description && (
+                        <p className="pt-1 text-sm leading-relaxed wrap-break-word whitespace-pre-wrap text-muted-foreground">
+                          {environment.description}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                </div>
 
-                {!projectArchived && (
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    {!archived && canEdit && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={!canMutate}
-                        className="rounded-md"
-                        onClick={() => {
-                          openDialog({
-                            kind: "edit",
-                            environment,
-                          });
-                        }}
-                      >
-                        <PencilIcon className="size-4" />
-                        Edit
-                      </Button>
-                    )}
+                  {!projectArchived && (
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      {!archived && canEdit && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!canMutate}
+                          className="rounded-md"
+                          onClick={() => {
+                            openDialog({
+                              kind: "edit",
+                              environment,
+                            });
+                          }}
+                        >
+                          <PencilIcon className="size-4" />
+                          Edit
+                        </Button>
+                      )}
 
-                    {canManageLifecycle && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={!canMutate}
-                        className="rounded-md"
-                        onClick={() => {
-                          openDialog({
-                            kind: "lifecycle",
-                            action: archived ? "restore" : "archive",
-                            environment,
-                          });
-                        }}
-                      >
-                        {archived ? (
-                          <RotateCcwIcon className="size-4" />
-                        ) : (
-                          <ArchiveIcon className="size-4" />
-                        )}
+                      {!archived && canManageLifecycle && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!canMutate}
+                          className="rounded-md"
+                          onClick={() => {
+                            openDialog({
+                              kind: "target",
+                              environment,
+                            });
+                          }}
+                        >
+                          <ServerIcon className="size-4" />
+                          {environment.deploymentTargetId === null
+                            ? "Assign target"
+                            : "Change target"}
+                        </Button>
+                      )}
 
-                        {archived ? "Restore" : "Archive"}
-                      </Button>
-                    )}
+                      {canManageLifecycle && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!canMutate}
+                          className="rounded-md"
+                          onClick={() => {
+                            openDialog({
+                              kind: "lifecycle",
+                              action: archived ? "restore" : "archive",
+                              environment,
+                            });
+                          }}
+                        >
+                          {archived ? (
+                            <RotateCcwIcon className="size-4" />
+                          ) : (
+                            <ArchiveIcon className="size-4" />
+                          )}
 
-                    {archived && canDelete && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={!canMutate}
-                        className="rounded-md text-destructive hover:text-destructive"
-                        onClick={() => {
-                          openDialog({
-                            kind: "lifecycle",
-                            action: "delete",
-                            environment,
-                          });
-                        }}
-                      >
-                        <Trash2Icon className="size-4" />
-                        Delete
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          ))}
+                          {archived ? "Restore" : "Archive"}
+                        </Button>
+                      )}
+
+                      {archived && canDelete && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!canMutate}
+                          className="rounded-md text-destructive hover:text-destructive"
+                          onClick={() => {
+                            openDialog({
+                              kind: "lifecycle",
+                              action: "delete",
+                              environment,
+                            });
+                          }}
+                        >
+                          <Trash2Icon className="size-4" />
+                          Delete
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
 
@@ -575,6 +724,25 @@ export function ProjectEnvironments({
           pending={mutation.isPending}
           error={mutation.error}
           onSubmit={handleFormSubmit}
+          onClose={closeDialog}
+        />
+      )}
+
+      {dialog?.kind === "target" && (
+        <EnvironmentTargetDialog
+          key={`target:${dialog.environment.id}`}
+          environment={dialog.environment}
+          currentEnvironment={currentEnvironment}
+          targets={targetsQuery.isError ? [] : (targetsQuery.data ?? [])}
+          targetsLoading={targetsQuery.isPending || targetsQuery.isFetching}
+          targetsError={targetsQuery.isError}
+          disabled={!canMutate || !canManageLifecycle}
+          pending={mutation.isPending}
+          error={mutation.error}
+          onReloadTargets={() => {
+            void targetsQuery.refetch();
+          }}
+          onSubmit={handleTargetSubmit}
           onClose={closeDialog}
         />
       )}

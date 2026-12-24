@@ -90,7 +90,9 @@ func validateEvent(event Event) error {
 		ActionEnvironmentUpdated,
 		ActionEnvironmentArchived,
 		ActionEnvironmentRestored,
-		ActionEnvironmentDeleted:
+		ActionEnvironmentDeleted,
+		ActionEnvironmentTargetBound,
+		ActionEnvironmentTargetUnbound:
 
 		if !validWorkspaceResourceEvent(
 			event,
@@ -98,6 +100,21 @@ func validateEvent(event Event) error {
 		) {
 			return fmt.Errorf(
 				"%w: invalid environment event",
+				ErrInvalidEvent,
+			)
+		}
+
+	case ActionTargetCreated,
+		ActionTargetUpdated,
+		ActionTargetArchived,
+		ActionTargetRestored:
+
+		if !validWorkspaceResourceEvent(
+			event,
+			ResourceTarget,
+		) {
+			return fmt.Errorf(
+				"%w: invalid deployment target event",
 				ErrInvalidEvent,
 			)
 		}

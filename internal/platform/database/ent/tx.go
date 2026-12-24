@@ -14,6 +14,8 @@ type Tx struct {
 	config
 	// AuditEvent is the client for interacting with the AuditEvent builders.
 	AuditEvent *AuditEventClient
+	// DeploymentTarget is the client for interacting with the DeploymentTarget builders.
+	DeploymentTarget *DeploymentTargetClient
 	// Environment is the client for interacting with the Environment builders.
 	Environment *EnvironmentClient
 	// Project is the client for interacting with the Project builders.
@@ -156,6 +158,7 @@ func (tx *Tx) Client() *Client {
 
 func (tx *Tx) init() {
 	tx.AuditEvent = NewAuditEventClient(tx.config)
+	tx.DeploymentTarget = NewDeploymentTargetClient(tx.config)
 	tx.Environment = NewEnvironmentClient(tx.config)
 	tx.Project = NewProjectClient(tx.config)
 	tx.User = NewUserClient(tx.config)

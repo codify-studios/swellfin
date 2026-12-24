@@ -21,6 +21,14 @@ const (
 	ActionEnvironmentRestored Action = "environment.restored"
 	ActionEnvironmentDeleted  Action = "environment.deleted"
 
+	ActionTargetCreated  Action = "target.created"
+	ActionTargetUpdated  Action = "target.updated"
+	ActionTargetArchived Action = "target.archived"
+	ActionTargetRestored Action = "target.restored"
+
+	ActionEnvironmentTargetBound   Action = "environment.target.bound"
+	ActionEnvironmentTargetUnbound Action = "environment.target.unbound"
+
 	ActionAuthLogin      Action = "auth.login"
 	ActionAuthLogout     Action = "auth.logout"
 	ActionSetupCompleted Action = "setup.completed"
@@ -31,6 +39,7 @@ type ResourceType string
 const (
 	ResourceProject     ResourceType = "project"
 	ResourceEnvironment ResourceType = "environment"
+	ResourceTarget      ResourceType = "deployment_target"
 	ResourceUser        ResourceType = "user"
 )
 
