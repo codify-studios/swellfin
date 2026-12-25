@@ -20,6 +20,7 @@ type Config struct {
 	ValkeyURL           string
 	SessionCookieSecure bool
 	Logging             LoggingConfig
+	Secrets             SecretsConfig
 }
 
 func loadEnvironment() error {
@@ -57,6 +58,7 @@ func Load() (Config, error) {
 		ValkeyURL:           os.Getenv("SWELLFIN_VALKEY_URL"),
 		SessionCookieSecure: true,
 		Logging:             loggingFromEnv(),
+		Secrets:             secretsFromEnv(os.Getenv),
 	}
 
 	if cfg.HTTPAddress == "" {

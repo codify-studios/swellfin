@@ -31,6 +31,12 @@ operational structured logs.
 | `target.restored` | User | Deployment target | Workspace |
 | `environment.target.bound` | User | Environment | Workspace |
 | `environment.target.unbound` | User | Environment | Workspace |
+| `secret.created` | User | Secret | Workspace |
+| `secret.value.updated` | User | Secret | Workspace |
+| `secret.disabled` | User | Secret | Workspace |
+| `secret.enabled` | User | Secret | Workspace |
+| `secret.deleted` | User | Secret | Workspace |
+| `secret.key.rewrapped` | System (maintenance CLI) | Secret version | Workspace |
 
 Workspace membership changes and additional administrative
 operations must introduce corresponding audit events alongside
@@ -73,8 +79,8 @@ the same request ID.
 
 ### Database Operations
 
-Initial setup, project mutations, environment mutations and deployment
-target mutations persist their required audit events within the same
+Initial setup, project mutations, environment mutations, deployment
+target mutations and secret lifecycle/rewrapping mutations persist their required audit events within the same
 database transaction.
 
 If audit persistence fails, the operation must be rolled back.
@@ -106,7 +112,7 @@ Permanent project deletion records a `project.deleted` audit event.
 
 Permanent deletion requires the owner role, an archived project
 and successful confirmation of the project slug. Projects must
-not contain any active or archived environments.
+not contain any active or archived environments or directly associated secrets.
 
 Project mutation audit events contain the authenticated actor,
 workspace and project identifiers.
@@ -171,7 +177,7 @@ deletion confirmation slug.
 Creation and updates require the owner, admin or member role.
 Archival and restoration require the owner or admin role. Permanent
 deletion requires the owner role, an archived environment and exact
-slug confirmation. All environment mutations require an active parent
+slug confirmation and no directly associated secrets. All environment mutations require an active parent
 project.
 
 Reads, rejected mutations and unchanged metadata or lifecycle states
@@ -211,6 +217,36 @@ mutation or its audit record.
 
 See [Deployment Targets](deployment-targets.md) for lifecycle and
 binding behavior.
+
+### Secret Management
+
+Secret creation, value replacement, disabling, re-enablement and confirmed
+permanent deletion record the corresponding `secret.*` event within the
+mutation transaction. The resource type is `secret` and the resource ID is
+the secret UUID, independently of workspace, project or environment scope.
+The authenticated actor, workspace, success outcome and server-generated
+request ID are recorded. The request ID is required for these events.
+
+The maintenance CLI records `secret.key.rewrapped` with resource type
+`secret_version`, the affected version UUID and a system actor (without a
+user actor ID). The wrapping metadata change and audit event commit
+atomically. Each changed version has one event; unchanged versions do not.
+Rewrapping does not create a new value version or a user-facing value-change
+notification.
+
+Metadata reads and version history do not create mutation audit events.
+Unchanged disable/enable requests, rejected requests and rolled-back
+transactions create no successful mutation event. Every successful value
+replacement creates a new version even if the supplied value is identical.
+
+Audit records do not include secret names, plaintext, encoded request
+values, ciphertext, wrapped data keys, master keys, provider tokens or
+deletion confirmation names. Permanent secret deletion removes its metadata
+and versions without deleting historical audit records. A reused name is
+associated with a new secret UUID.
+
+See [Secret Management](secret-management.md) for permissions, encryption
+and key maintenance.
 
 ### Authentication
 
@@ -255,7 +291,8 @@ The following data must never be included in audit events:
 - Passwords and password hashes
 - Session tokens
 - API credentials
-- Secret values
+- Secret values, including Base64-encoded values
+- Secret ciphertext, wrapped data keys, master keys, keyring contents and external provider tokens
 - Authorization headers
 - Raw request or response bodies
 
@@ -296,8 +333,8 @@ implemented.
 Until retention management is available, audit events remain
 stored in PostgreSQL.
 
-Project and environment archival, restoration and permanent
-deletion do not delete existing audit events.
+Project and environment archival, restoration and permanent deletion, as
+well as permanent secret deletion, do not delete existing audit events.
 
 ## Integrity
 
@@ -341,5 +378,8 @@ Audit functionality is covered by Go unit and integration tests:
 - No additional audit events for unchanged target metadata, lifecycle or assignments
 - Concurrent target archival and environment binding
 - Cross-workspace target isolation and preservation of committed state when publication fails
+- Secret action validation, scope and role isolation, transactional audit rollback, request correlation and redaction
+- Secret version rewrapping with system audit events and rollback on audit failure
+- Secret lifecycle no-ops, preserved history after deletion and post-commit private publication failure
 
 Integration tests must use an isolated test database.

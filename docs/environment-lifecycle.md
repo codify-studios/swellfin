@@ -10,9 +10,10 @@ derived from that project. Environment names and slugs are chosen by
 the user; new projects do not automatically receive environments.
 
 The current implementation manages metadata, lifecycle state and optional
-assignment to a workspace deployment target. It does not provision
-infrastructure, isolate running workloads, connect to runtime hosts,
-store secrets or perform builds and deployments.
+assignment to a workspace deployment target. Scoped encrypted secret
+management is separately available to owners and administrators. An
+environment does not provision infrastructure, isolate running workloads,
+connect to runtime hosts or perform builds and deployments.
 
 ## Data Model
 
@@ -72,7 +73,9 @@ stateDiagram-v2
 
 All transitions require an active parent project.
 
-Archiving an environment reserves its slug and retains its metadata.
+Archiving an environment reserves its slug and retains its metadata and
+attached secrets. Secret application mutations become read-only until the
+environment and its parent project are restored.
 Restoring it clears its archival timestamp and returns it to the
 active list. Permanent deletion releases the slug after commit.
 
@@ -101,7 +104,8 @@ Membership in another workspace or access to a sibling project does
 not authorize a mismatched request.
 
 All mutations are denied when the parent project is archived.
-Read access remains available to authorized workspace members.
+Read access remains available to authorized workspace members. Secret
+metadata is separately restricted to owners and administrators.
 
 ## Deployment Target Assignment
 
@@ -124,6 +128,24 @@ they do not connect to a host or trigger deployment operations.
 
 See [Deployment Targets](deployment-targets.md).
 
+## Scoped Secret Dependencies
+
+An environment may own encrypted, versioned secrets. The backend validates
+the workspace and complete parent hierarchy; secret access is limited to
+owners and administrators. Their application mutations require an active
+project and environment. An archived environment retains its secrets and
+can expose their metadata to privileged users, but they are read-only.
+
+An environment cannot be permanently deleted while any directly scoped
+secret exists, including disabled secrets. Restore the environment and
+parent project as needed, then disable and explicitly delete every
+environment secret as workspace owner. Only then archive and delete the
+environment. Environment deletion never removes project- or workspace-scoped
+secrets. The database enforces the environment-secret dependency with
+`ON DELETE RESTRICT`.
+
+See [Secret Management](secret-management.md).
+
 ## Interaction with Project Lifecycle
 
 Archiving a project does not archive its environments individually,
@@ -141,13 +163,16 @@ and the database foreign key.
 To permanently delete a project that contains environments:
 
 1. Restore the project if it is archived.
-2. Archive each remaining active environment.
-3. Permanently delete every archived environment.
-4. Archive the project.
-5. Permanently delete the project.
+2. Restore any archived environments containing secrets and explicitly
+   disable and delete their scoped secrets as owner.
+3. Archive each remaining active environment.
+4. Permanently delete every archived environment.
+5. Disable and permanently delete any direct project-scoped secrets.
+6. Archive the project.
+7. Permanently delete the project.
 
 Only a workspace owner may perform either permanent deletion.
-No dependent environment is silently deleted by project deletion.
+No dependent environment or secret is silently deleted by project deletion.
 
 See [Project Lifecycle](project-lifecycle.md).
 
@@ -262,8 +287,8 @@ is a no-op.
 The confirmation must match the current environment slug exactly.
 No trimming or normalization is performed on the confirmation value.
 
-Deletion requires an archived environment and an active parent
-project. A successful response contains only the deleted resource
+Deletion requires an archived environment, an active parent project and
+no directly associated secrets (including disabled secrets). A successful response contains only the deleted resource
 identifiers:
 
 ```json
@@ -298,7 +323,9 @@ environment rows when changing them. This coordinates environment
 changes with the project lifecycle.
 
 Database constraints preserve slug uniqueness and prevent deletion
-of a project or target referenced by an environment. Binding mutations
+of a project or target referenced by an environment and deletion of an
+environment referenced by a secret. Secret mutations and environment
+deletion coordinate through parent row locks and restrictive foreign keys. Binding mutations
 lock the parent project, then the environment, then the active target
 when assigning it. Target archival takes the same target lock before
 checking environment references, preventing a concurrent assignment
@@ -369,7 +396,9 @@ slug confirmation dialog for permanent deletion. Environment cards also
 display the assigned target and provider. Owners and administrators can
 open a separate assignment dialog on active environments, select an
 active workspace target, or remove the assignment. Changes require
-explicit confirmation.
+explicit confirmation. Owners and administrators can also manage scoped
+secrets within environment cards. Archived environments retain metadata-only
+secret access; the backend rejects secret mutations until restored.
 
 The interface hides or disables actions according to workspace roles,
 project state, environment state and connection availability.
@@ -391,7 +420,9 @@ dependencies, transaction rollback, audit correlation, concurrent
 creation and lifecycle operations, distributed realtime publication
 and broker failures. Target-related tests additionally cover binding
 permissions, reference constraints, binding rollback, idempotence,
-concurrent archival versus binding and distributed assignment events.
+concurrent archival versus binding and distributed assignment events. Secret
+dependency integration tests verify rejection of environment deletion while
+active or disabled secrets remain and preservation of scope boundaries.
 
 Use the isolated PostgreSQL and Valkey test environment described
 in [Local Development](development.md).
@@ -419,8 +450,9 @@ be exercised through the project detail page using two browser tabs.
 ## Future Considerations
 
 Deployment connectivity, target capability checks, build execution,
-secret management and runtime workload management are planned as separate
-features. See [Architecture](architecture.md) and the [Roadmap](../ROADMAP.md).
+runtime secret consumption and runtime workload management are planned as
+separate features. Encrypted secret storage and deletion restrictions are
+implemented. See [Architecture](architecture.md) and the [Roadmap](../ROADMAP.md).
 
 Future resources attached to environments must introduce explicit
 dependency rules. Archiving or deleting an environment must not

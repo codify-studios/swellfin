@@ -20,6 +20,10 @@ type Tx struct {
 	Environment *EnvironmentClient
 	// Project is the client for interacting with the Project builders.
 	Project *ProjectClient
+	// Secret is the client for interacting with the Secret builders.
+	Secret *SecretClient
+	// SecretVersion is the client for interacting with the SecretVersion builders.
+	SecretVersion *SecretVersionClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
 	// Workspace is the client for interacting with the Workspace builders.
@@ -161,6 +165,8 @@ func (tx *Tx) init() {
 	tx.DeploymentTarget = NewDeploymentTargetClient(tx.config)
 	tx.Environment = NewEnvironmentClient(tx.config)
 	tx.Project = NewProjectClient(tx.config)
+	tx.Secret = NewSecretClient(tx.config)
+	tx.SecretVersion = NewSecretVersionClient(tx.config)
 	tx.User = NewUserClient(tx.config)
 	tx.Workspace = NewWorkspaceClient(tx.config)
 	tx.WorkspaceMembership = NewWorkspaceMembershipClient(tx.config)

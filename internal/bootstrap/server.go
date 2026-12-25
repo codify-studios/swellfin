@@ -13,6 +13,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/modules/auth"
 	"github.com/codify-studios/swellfin/internal/modules/environments"
 	"github.com/codify-studios/swellfin/internal/modules/projects"
+	"github.com/codify-studios/swellfin/internal/modules/secrets"
 	"github.com/codify-studios/swellfin/internal/modules/targets"
 	"github.com/codify-studios/swellfin/internal/modules/workspaces"
 	"github.com/codify-studios/swellfin/internal/platform/cache"
@@ -108,6 +109,35 @@ func RunServer(ctx context.Context, cfg config.Config) error {
 
 	slog.Info("deployment target service initialized")
 
+	// Secret encryption infrastructure
+	encryptionCtx, encryptionCancel := context.WithTimeout(
+		ctx,
+		20*time.Second,
+	)
+
+	secretEncryption, closeEncryption, err := newSecretEncryption(
+		encryptionCtx,
+		cfg.Secrets,
+	)
+
+	encryptionCancel()
+
+	if err != nil {
+		return fmt.Errorf(
+			"secret encryption initialization failed: %w",
+			err,
+		)
+	}
+
+	defer closeEncryption()
+
+	secretService := secrets.NewService(
+		store.Client,
+		secretEncryption,
+	)
+
+	slog.Info("secret service initialized")
+
 	// RPC Router
 	rpcRouter := rpc.NewRouter(
 		authService,
@@ -116,6 +146,7 @@ func RunServer(ctx context.Context, cfg config.Config) error {
 		projectService,
 		environmentService,
 		targetService,
+		rpc.WithSecretService(secretService),
 	)
 
 	// Centrifuge

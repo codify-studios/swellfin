@@ -40,9 +40,11 @@ type WorkspaceEdges struct {
 	Projects []*Project `json:"projects,omitempty"`
 	// DeploymentTargets holds the value of the deployment_targets edge.
 	DeploymentTargets []*DeploymentTarget `json:"deployment_targets,omitempty"`
+	// Secrets holds the value of the secrets edge.
+	Secrets []*Secret `json:"secrets,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [3]bool
+	loadedTypes [4]bool
 }
 
 // MembershipsOrErr returns the Memberships value or an error if the edge
@@ -70,6 +72,15 @@ func (e WorkspaceEdges) DeploymentTargetsOrErr() ([]*DeploymentTarget, error) {
 		return e.DeploymentTargets, nil
 	}
 	return nil, &NotLoadedError{edge: "deployment_targets"}
+}
+
+// SecretsOrErr returns the Secrets value or an error if the edge
+// was not loaded in eager-loading.
+func (e WorkspaceEdges) SecretsOrErr() ([]*Secret, error) {
+	if e.loadedTypes[3] {
+		return e.Secrets, nil
+	}
+	return nil, &NotLoadedError{edge: "secrets"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -154,6 +165,11 @@ func (_m *Workspace) QueryProjects() *ProjectQuery {
 // QueryDeploymentTargets queries the "deployment_targets" edge of the Workspace entity.
 func (_m *Workspace) QueryDeploymentTargets() *DeploymentTargetQuery {
 	return NewWorkspaceClient(_m.config).QueryDeploymentTargets(_m)
+}
+
+// QuerySecrets queries the "secrets" edge of the Workspace entity.
+func (_m *Workspace) QuerySecrets() *SecretQuery {
+	return NewWorkspaceClient(_m.config).QuerySecrets(_m)
 }
 
 // Update returns a builder for updating this Workspace.

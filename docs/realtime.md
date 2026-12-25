@@ -41,6 +41,23 @@ currently active workspace.
 Project and environment operations do not require additional WebSocket
 connections or resource-specific subscriptions.
 
+## Privileged secret channels
+
+Secret notifications use a distinct channel on the existing connection:
+
+```text
+workspace-secrets:<workspace-id>
+```
+
+The workspace ID must be a canonical UUID. In addition to ordinary session
+and workspace membership validation, the subscription requires the owner
+or admin role. Members, viewers and users outside the workspace cannot
+subscribe. Clients cannot publish to the channel. The ordinary workspace
+channel never receives secret notifications.
+
+The frontend subscribes for eligible users in the active workspace and
+waits for subscription authorization before loading its secret metadata.
+
 ## Authorization
 
 The backend validates the session and connected user identity for each
@@ -64,6 +81,12 @@ After membership revocation, session expiration or logout:
   server-side revalidation.
 - Unauthorized attempts to subscribe again are rejected.
 
+A downgrade from owner/admin to member/viewer immediately denies subsequent
+protected secret RPCs and invalidates the privileged subscription at
+server-side refresh; ordinary workspace access may remain authorized. The
+secret distributed test observed revocation after about 55 seconds. This is
+a measured result, not a latency guarantee.
+
 Immediate distributed invalidation of existing subscriptions is not
 implemented yet.
 
@@ -84,7 +107,7 @@ Currently supported project methods:
 | `project.update` | Update active project metadata. |
 | `project.archive` | Archive an active project. |
 | `project.restore` | Restore an archived project. |
-| `project.delete` | Permanently delete an archived project without environments. |
+| `project.delete` | Permanently delete an archived project without environments or directly associated secrets. |
 
 Project read operations are available to all workspace roles.
 
@@ -94,7 +117,7 @@ Project archival and restoration require the owner or admin role.
 
 Archived projects cannot be edited until restored. Permanent project
 deletion requires the owner role, exact slug confirmation and no
-remaining environments.
+remaining environments or directly associated secrets.
 
 Currently supported environment methods:
 
@@ -114,7 +137,7 @@ All environment RPC operations validate the workspace and project
 scope. Environment reads are available to all workspace roles.
 Creation and updates require owner, admin or member; archive and
 restore require owner or admin; deletion requires owner and exact
-slug confirmation. All mutations require an active parent project.
+slug confirmation and no directly associated secrets. All mutations require an active parent project.
 
 Currently supported deployment target methods:
 
@@ -134,6 +157,27 @@ bindings. A binding requires a target in the same workspace and an
 active project, environment and target. Unbinding requires an active
 project and environment. These methods manage configuration only;
 they do not contact hosts or execute deployments.
+
+Currently supported secret methods:
+
+| Method | Description |
+| --- | --- |
+| `secret.list` | List metadata in the exact requested scope. |
+| `secret.get` | Retrieve secret metadata. |
+| `secret.versions` | Retrieve metadata-only version history. |
+| `secret.create` | Create a secret and its first encrypted version. |
+| `secret.updateValue` | Append a new encrypted value version. |
+| `secret.disable` | Disable a secret. |
+| `secret.enable` | Enable a secret. |
+| `secret.delete` | Permanently delete a disabled secret and its versions with exact name confirmation. |
+
+Secret RPCs require owner/admin roles, except deletion requires owner.
+Scope and parent ownership are validated for every operation. Mutations
+require active project/environment parents where applicable. Value writes
+accept canonical Base64 with a maximum decoded size of 64 KiB; the write
+request limit is 96 KiB. Other RPC requests remain limited to 8 KiB. The
+WebSocket message limit is 128 KiB. Secret values, ciphertext and key
+material are never returned. See [Secret Management](secret-management.md).
 
 The backend enforces workspace boundaries independently of frontend
 navigation and visibility.
@@ -171,6 +215,20 @@ Currently supported events:
 | `target.restored` | An archived target was restored. |
 | `environment.target.bound` | An environment target was assigned or replaced. |
 | `environment.target.unbound` | An environment target assignment was removed. |
+
+The privileged secret channel supports only `secret.changed`:
+
+```json
+{
+  "type": "secret.changed"
+}
+```
+
+A committed secret creation, value replacement, disable, enable or deletion
+publishes the same generic invalidation. The payload does not contain IDs,
+names, operation details, scope, version or secret material. Lifecycle
+no-ops and rejected or rolled-back mutations do not publish. CLI-only
+wrapping-key maintenance does not publish a value-change event.
 
 Events contain an event type rather than complete resource data.
 
@@ -231,6 +289,14 @@ affected workspace without invalidating project metadata queries.
 Target notifications invalidate target queries, which also refresh the
 metadata displayed for assigned targets on environment cards.
 
+Secret query keys include the authenticated user and exact workspace/project/
+environment scope. Privileged invalidations and successful local secret
+mutations invalidate relevant secret metadata and version queries. The
+application gates access on the authorized private subscription and removes
+secret query data when that access is lost. No plaintext or envelopes are
+stored as query data. Ordinary project/environment lifecycle changes also
+affect whether scoped secret mutations are permitted.
+
 Observed queries reload authoritative state through RPC.
 
 Local project, environment and target mutation handling also invalidates
@@ -262,7 +328,9 @@ query invalidation. This may result in additional RPC requests.
 ## Reconnection and recovery
 
 Clients invalidate project, environment and target queries after subscribing,
-including after reconnecting to a different backend instance.
+including after reconnecting to a different backend instance. Authorized
+secret metadata is similarly refreshed after subscription or reconnection
+to the privileged secret channel.
 
 Realtime notifications invalidate the corresponding cached queries.
 
@@ -276,13 +344,15 @@ than replaying individual events.
 
 RPC requests receive server-generated request IDs.
 
-Structured logs associated with project, environment and target mutations and
-subsequent workspace publications use the same request ID.
+Structured logs associated with project, environment, target and secret
+mutations and subsequent publications use the same request ID. Secret
+operational logs avoid names, values, envelopes, provider tokens and
+raw request or response bodies.
 
 This enables correlation between:
 
 - RPC execution
-- Project, environment and target mutations, including target assignments
+- Project, environment, target and secret mutations, including target assignments
 - Persisted audit events
 - Realtime publication attempts
 
@@ -330,6 +400,10 @@ The tests cover:
 - Workspace isolation and rejection of unauthorized target and binding operations.
 - Absence of publications for rejected or unchanged target and assignment operations.
 - Target and binding publication after committed audit records; rollback or post-commit broker failure behavior.
+- Privileged secret events across nodes, scoped metadata reload and maximum-size secret value write over WebSocket.
+- Rejection of member, viewer and foreign-workspace secret subscriptions and client publications.
+- No publication for lifecycle no-ops or rolled-back mutations, and preservation of committed state on broker failure.
+- Role downgrade, private subscription revalidation, continued ordinary workspace access and cross-node session invalidation.
 
 Use dedicated test infrastructure and configure:
 

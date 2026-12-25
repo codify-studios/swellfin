@@ -63,6 +63,11 @@ func (Project) Edges() []ent.Edge {
 			Annotations(
 				entsql.OnDelete(entsql.Restrict),
 			),
+
+		edge.To("secrets", Secret.Type).
+			Annotations(
+				entsql.OnDelete(entsql.Restrict),
+			),
 	}
 }
 

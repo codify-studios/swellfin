@@ -13,15 +13,28 @@ import (
 const maxRPCRequestBytes = 8 * 1024
 
 func decodeRequest[T any](data []byte) (T, error) {
+	return decodeRequestWithLimit[T](
+		data,
+		maxRPCRequestBytes,
+	)
+}
+
+func decodeRequestWithLimit[T any](
+	data []byte,
+	limit int,
+) (T, error) {
 	var zero T
 
 	if len(data) == 0 ||
-		len(data) > maxRPCRequestBytes ||
+		len(data) > limit ||
 		!utf8.Valid(data) {
 		return zero, centrifuge.ErrorBadRequest
 	}
 
-	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder := json.NewDecoder(
+		bytes.NewReader(data),
+	)
+
 	decoder.DisallowUnknownFields()
 
 	var input *T

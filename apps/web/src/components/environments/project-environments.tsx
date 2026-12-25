@@ -3,6 +3,7 @@ import { State } from "centrifuge";
 import {
   ArchiveIcon,
   LayersIcon,
+  KeyRoundIcon,
   ServerIcon,
   PencilIcon,
   PlusIcon,
@@ -22,6 +23,7 @@ import {
   type EnvironmentLifecycleAction,
 } from "@/components/environments/environment-lifecycle-dialog";
 import { EnvironmentTargetDialog } from "@/components/environments/environment-target-dialog";
+import { SecretsPanel } from "@/components/secrets/secrets-panel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -41,6 +43,7 @@ import {
   type Environment,
 } from "@/lib/environments";
 import type { Project } from "@/lib/projects";
+import { secretQueryKey } from "@/lib/secrets";
 import {
   listTargets,
   retryTargetQuery,
@@ -140,6 +143,7 @@ export function ProjectEnvironments({
 
   const [archived, setArchived] = useState(false);
   const [dialog, setDialog] = useState<EnvironmentDialog | null>(null);
+  const [expandedSecretEnvironment, setExpandedSecretEnvironment] = useState<string | null>(null);
 
   const connected = connection === State.Connected;
 
@@ -461,6 +465,9 @@ export function ProjectEnvironments({
             onClick={() => {
               void query.refetch();
               void targetsQuery.refetch();
+              void queryClient.invalidateQueries({
+                queryKey: secretQueryKey(userId, project.workspaceId),
+              });
             }}
           >
             <RefreshCwIcon
@@ -484,6 +491,7 @@ export function ProjectEnvironments({
           className="rounded-md"
           onClick={() => {
             setArchived(false);
+            setExpandedSecretEnvironment(null);
           }}
         >
           <LayersIcon className="size-4" />
@@ -499,6 +507,7 @@ export function ProjectEnvironments({
           className="rounded-md"
           onClick={() => {
             setArchived(true);
+            setExpandedSecretEnvironment(null);
           }}
         >
           <ArchiveIcon className="size-4" />
@@ -607,95 +616,131 @@ export function ProjectEnvironments({
                     </div>
                   </div>
 
-                  {!projectArchived && (
-                    <div className="flex shrink-0 flex-wrap items-center gap-2">
-                      {!archived && canEdit && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={!canMutate}
-                          className="rounded-md"
-                          onClick={() => {
-                            openDialog({
-                              kind: "edit",
-                              environment,
-                            });
-                          }}
-                        >
-                          <PencilIcon className="size-4" />
-                          Edit
-                        </Button>
-                      )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {canManageLifecycle && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-expanded={expandedSecretEnvironment === environment.id}
+                        className="rounded-md"
+                        onClick={() => {
+                          setExpandedSecretEnvironment((previous) =>
+                            previous === environment.id ? null : environment.id,
+                          );
+                        }}
+                      >
+                        <KeyRoundIcon className="size-4" />
+                        {expandedSecretEnvironment === environment.id ? "Hide secrets" : "Secrets"}
+                      </Button>
+                    )}
 
-                      {!archived && canManageLifecycle && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={!canMutate}
-                          className="rounded-md"
-                          onClick={() => {
-                            openDialog({
-                              kind: "target",
-                              environment,
-                            });
-                          }}
-                        >
-                          <ServerIcon className="size-4" />
-                          {environment.deploymentTargetId === null
-                            ? "Assign target"
-                            : "Change target"}
-                        </Button>
-                      )}
+                    {!projectArchived && (
+                      <>
+                        {!archived && canEdit && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={!canMutate}
+                            className="rounded-md"
+                            onClick={() => {
+                              openDialog({
+                                kind: "edit",
+                                environment,
+                              });
+                            }}
+                          >
+                            <PencilIcon className="size-4" />
+                            Edit
+                          </Button>
+                        )}
 
-                      {canManageLifecycle && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={!canMutate}
-                          className="rounded-md"
-                          onClick={() => {
-                            openDialog({
-                              kind: "lifecycle",
-                              action: archived ? "restore" : "archive",
-                              environment,
-                            });
-                          }}
-                        >
-                          {archived ? (
-                            <RotateCcwIcon className="size-4" />
-                          ) : (
-                            <ArchiveIcon className="size-4" />
-                          )}
+                        {!archived && canManageLifecycle && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={!canMutate}
+                            className="rounded-md"
+                            onClick={() => {
+                              openDialog({
+                                kind: "target",
+                                environment,
+                              });
+                            }}
+                          >
+                            <ServerIcon className="size-4" />
+                            {environment.deploymentTargetId === null
+                              ? "Assign target"
+                              : "Change target"}
+                          </Button>
+                        )}
 
-                          {archived ? "Restore" : "Archive"}
-                        </Button>
-                      )}
+                        {canManageLifecycle && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={!canMutate}
+                            className="rounded-md"
+                            onClick={() => {
+                              openDialog({
+                                kind: "lifecycle",
+                                action: archived ? "restore" : "archive",
+                                environment,
+                              });
+                            }}
+                          >
+                            {archived ? (
+                              <RotateCcwIcon className="size-4" />
+                            ) : (
+                              <ArchiveIcon className="size-4" />
+                            )}
 
-                      {archived && canDelete && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={!canMutate}
-                          className="rounded-md text-destructive hover:text-destructive"
-                          onClick={() => {
-                            openDialog({
-                              kind: "lifecycle",
-                              action: "delete",
-                              environment,
-                            });
-                          }}
-                        >
-                          <Trash2Icon className="size-4" />
-                          Delete
-                        </Button>
-                      )}
-                    </div>
-                  )}
+                            {archived ? "Restore" : "Archive"}
+                          </Button>
+                        )}
+
+                        {archived && canDelete && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={!canMutate}
+                            className="rounded-md text-destructive hover:text-destructive"
+                            onClick={() => {
+                              openDialog({
+                                kind: "lifecycle",
+                                action: "delete",
+                                environment,
+                              });
+                            }}
+                          >
+                            <Trash2Icon className="size-4" />
+                            Delete
+                          </Button>
+                        )}
+                      </>
+                    )}
+                  </div>
                 </CardContent>
+
+                {canManageLifecycle && expandedSecretEnvironment === environment.id && (
+                  <CardContent className="border-t py-4">
+                    <SecretsPanel
+                      userId={userId}
+                      scope={{
+                        workspaceId: project.workspaceId,
+                        projectId: project.id,
+                        environmentId: environment.id,
+                      }}
+                      title="Environment secrets"
+                      readOnly={projectArchived || environment.archivedAt !== null}
+                      canDelete={canDelete}
+                    />
+                  </CardContent>
+                )}
               </Card>
             );
           })}

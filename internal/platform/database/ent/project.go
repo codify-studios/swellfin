@@ -45,9 +45,11 @@ type ProjectEdges struct {
 	Workspace *Workspace `json:"workspace,omitempty"`
 	// Environments holds the value of the environments edge.
 	Environments []*Environment `json:"environments,omitempty"`
+	// Secrets holds the value of the secrets edge.
+	Secrets []*Secret `json:"secrets,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [2]bool
+	loadedTypes [3]bool
 }
 
 // WorkspaceOrErr returns the Workspace value or an error if the edge
@@ -68,6 +70,15 @@ func (e ProjectEdges) EnvironmentsOrErr() ([]*Environment, error) {
 		return e.Environments, nil
 	}
 	return nil, &NotLoadedError{edge: "environments"}
+}
+
+// SecretsOrErr returns the Secrets value or an error if the edge
+// was not loaded in eager-loading.
+func (e ProjectEdges) SecretsOrErr() ([]*Secret, error) {
+	if e.loadedTypes[2] {
+		return e.Secrets, nil
+	}
+	return nil, &NotLoadedError{edge: "secrets"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -166,6 +177,11 @@ func (_m *Project) QueryWorkspace() *WorkspaceQuery {
 // QueryEnvironments queries the "environments" edge of the Project entity.
 func (_m *Project) QueryEnvironments() *EnvironmentQuery {
 	return NewProjectClient(_m.config).QueryEnvironments(_m)
+}
+
+// QuerySecrets queries the "secrets" edge of the Project entity.
+func (_m *Project) QuerySecrets() *SecretQuery {
+	return NewProjectClient(_m.config).QuerySecrets(_m)
 }
 
 // Update returns a builder for updating this Project.

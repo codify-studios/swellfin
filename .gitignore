@@ -1,10 +1,8 @@
 .images
-# moon
-.moon/cache
-.moon/docker
 
 # Moon
 .moon/cache/
+.moon/docker/
 
 # Node
 node_modules/
@@ -20,6 +18,9 @@ bin/
 .env
 .env.*
 !.env.example
+
+# Local secret management
+.swellfin-secrets/
 
 # Logs
 *.log

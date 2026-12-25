@@ -119,6 +119,38 @@ func validateEvent(event Event) error {
 			)
 		}
 
+	case ActionSecretCreated,
+		ActionSecretValueUpdated,
+		ActionSecretDisabled,
+		ActionSecretEnabled,
+		ActionSecretDeleted:
+
+		if !validWorkspaceResourceEvent(
+			event,
+			ResourceSecret,
+		) || event.RequestID == uuid.Nil {
+			return fmt.Errorf(
+				"%w: invalid secret event",
+				ErrInvalidEvent,
+			)
+		}
+
+	case ActionSecretKeyRewrapped:
+		validUser := validWorkspaceResourceEvent(
+			event,
+			ResourceSecretVersion,
+		)
+
+		validSystem := validSystemSecretKeyEvent(event)
+
+		if (!validUser && !validSystem) ||
+			event.RequestID == uuid.Nil {
+			return fmt.Errorf(
+				"%w: invalid secret key event",
+				ErrInvalidEvent,
+			)
+		}
+
 	case ActionAuthLogin, ActionAuthLogout:
 		if event.ActorType != auditevent.ActorTypeUser ||
 			event.ActorID == uuid.Nil ||
@@ -165,6 +197,15 @@ func validWorkspaceResourceEvent(
 		event.ActorID != uuid.Nil &&
 		event.WorkspaceID != uuid.Nil &&
 		event.ResourceType == resourceType &&
+		event.ResourceID != uuid.Nil &&
+		event.Outcome == auditevent.OutcomeSuccess
+}
+
+func validSystemSecretKeyEvent(event Event) bool {
+	return event.ActorType == auditevent.ActorTypeSystem &&
+		event.ActorID == uuid.Nil &&
+		event.WorkspaceID != uuid.Nil &&
+		event.ResourceType == ResourceSecretVersion &&
 		event.ResourceID != uuid.Nil &&
 		event.Outcome == auditevent.OutcomeSuccess
 }

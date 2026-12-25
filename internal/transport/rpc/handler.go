@@ -54,7 +54,15 @@ func (r *Router) handleRPC(
 		"target.archive",
 		"target.restore",
 		"environment.bindTarget",
-		"environment.unbindTarget":
+		"environment.unbindTarget",
+		"secret.list",
+		"secret.get",
+		"secret.versions",
+		"secret.create",
+		"secret.updateValue",
+		"secret.disable",
+		"secret.enable",
+		"secret.delete":
 
 		method = event.Method
 	}
@@ -84,13 +92,19 @@ func (r *Router) handleRPC(
 
 		case errors.Is(err, errProjectNotFound),
 			errors.Is(err, errEnvironmentNotFound),
-			errors.Is(err, errTargetNotFound):
+			errors.Is(err, errTargetNotFound),
+			errors.Is(err, errSecretNotFound):
 			status = "not_found"
 
 		case errors.Is(err, errProjectConflict),
 			errors.Is(err, errEnvironmentConflict),
-			errors.Is(err, errTargetConflict):
+			errors.Is(err, errTargetConflict),
+			errors.Is(err, errSecretConflict):
 			status = "conflict"
+
+		case errors.Is(err, errSecretEncryptionUnavailable):
+			level = slog.LevelWarn
+			status = "encryption_unavailable"
 
 		case err != nil:
 			level = slog.LevelWarn
@@ -301,6 +315,22 @@ func (r *Router) handleRPC(
 		return r.unbindEnvironmentTarget(
 			ctx,
 			userID,
+			event.Data,
+		)
+
+	case "secret.list",
+		"secret.get",
+		"secret.versions",
+		"secret.create",
+		"secret.updateValue",
+		"secret.disable",
+		"secret.enable",
+		"secret.delete":
+
+		return r.handleSecretRPC(
+			ctx,
+			userID,
+			method,
 			event.Data,
 		)
 

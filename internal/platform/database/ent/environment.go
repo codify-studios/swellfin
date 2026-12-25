@@ -48,9 +48,11 @@ type EnvironmentEdges struct {
 	Project *Project `json:"project,omitempty"`
 	// DeploymentTarget holds the value of the deployment_target edge.
 	DeploymentTarget *DeploymentTarget `json:"deployment_target,omitempty"`
+	// Secrets holds the value of the secrets edge.
+	Secrets []*Secret `json:"secrets,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [2]bool
+	loadedTypes [3]bool
 }
 
 // ProjectOrErr returns the Project value or an error if the edge
@@ -73,6 +75,15 @@ func (e EnvironmentEdges) DeploymentTargetOrErr() (*DeploymentTarget, error) {
 		return nil, &NotFoundError{label: deploymenttarget.Label}
 	}
 	return nil, &NotLoadedError{edge: "deployment_target"}
+}
+
+// SecretsOrErr returns the Secrets value or an error if the edge
+// was not loaded in eager-loading.
+func (e EnvironmentEdges) SecretsOrErr() ([]*Secret, error) {
+	if e.loadedTypes[2] {
+		return e.Secrets, nil
+	}
+	return nil, &NotLoadedError{edge: "secrets"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -180,6 +191,11 @@ func (_m *Environment) QueryProject() *ProjectQuery {
 // QueryDeploymentTarget queries the "deployment_target" edge of the Environment entity.
 func (_m *Environment) QueryDeploymentTarget() *DeploymentTargetQuery {
 	return NewEnvironmentClient(_m.config).QueryDeploymentTarget(_m)
+}
+
+// QuerySecrets queries the "secrets" edge of the Environment entity.
+func (_m *Environment) QuerySecrets() *SecretQuery {
+	return NewEnvironmentClient(_m.config).QuerySecrets(_m)
 }
 
 // Update returns a builder for updating this Environment.

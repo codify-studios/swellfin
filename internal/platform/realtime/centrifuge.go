@@ -7,6 +7,8 @@ import (
 	"github.com/centrifugal/centrifuge"
 )
 
+const websocketMessageSizeLimit = 128 * 1024
+
 type Service struct {
 	node  *centrifuge.Node
 	shard *centrifuge.RedisShard
@@ -61,7 +63,10 @@ func Start(
 func (s *Service) Handler() http.Handler {
 	return centrifuge.NewWebsocketHandler(
 		s.node,
-		centrifuge.WebsocketConfig{},
+		centrifuge.WebsocketConfig{
+			MessageSizeLimit: websocketMessageSizeLimit,
+			Compression:      false,
+		},
 	)
 }
 

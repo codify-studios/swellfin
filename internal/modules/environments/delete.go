@@ -7,8 +7,10 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/codify-studios/swellfin/internal/modules/audit"
+	"github.com/codify-studios/swellfin/internal/platform/database"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 )
 
@@ -60,6 +62,26 @@ func (s *Service) Delete(
 				)
 			}
 
+			hasSecrets, err := txClient.Secret.
+				Query().
+				Where(
+					secret.EnvironmentIDEQ(environmentID),
+				).
+				Exist(ctx)
+			if err != nil {
+				return fmt.Errorf(
+					"check environment secret dependencies: %w",
+					err,
+				)
+			}
+
+			if hasSecrets {
+				return fmt.Errorf(
+					"%w: environment contains secrets",
+					ErrConflict,
+				)
+			}
+
 			count, err := txClient.Environment.
 				Delete().
 				Where(
@@ -75,7 +97,7 @@ func (s *Service) Delete(
 				).
 				Exec(ctx)
 
-			if ent.IsConstraintError(err) {
+			if database.IsConstraintError(err) {
 				return fmt.Errorf(
 					"%w: database constraint violated",
 					ErrConflict,
