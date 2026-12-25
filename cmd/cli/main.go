@@ -23,6 +23,7 @@ func main() {
 
 	root.AddCommand(
 		cli.NewSetupCommand(),
+		cli.NewSecretsCommand(),
 	)
 
 	if err := root.Execute(); err != nil {

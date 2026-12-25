@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
@@ -66,6 +67,11 @@ func (Environment) Edges() []ent.Edge {
 			Ref("environments").
 			Field("deployment_target_id").
 			Unique(),
+
+		edge.To("secrets", Secret.Type).
+			Annotations(
+				entsql.OnDelete(entsql.Restrict),
+			),
 	}
 }
 

@@ -112,6 +112,11 @@ jobs:
       - name: Run Go unit and integration tests
         run: go test -count=1 -v ./...
 
+      - name: Run live OpenBao integration test
+        env:
+          SWELLFIN_TEST_CONTAINER_RUNTIME: docker
+        run: bash scripts/test-openbao.sh
+
       - name: Build backend
         run: moon run backend:build
 

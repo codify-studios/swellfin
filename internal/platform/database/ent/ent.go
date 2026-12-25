@@ -16,6 +16,8 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
@@ -83,6 +85,8 @@ func checkColumn(t, c string) error {
 			deploymenttarget.Table:    deploymenttarget.ValidColumn,
 			environment.Table:         environment.ValidColumn,
 			project.Table:             project.ValidColumn,
+			secret.Table:              secret.ValidColumn,
+			secretversion.Table:       secretversion.ValidColumn,
 			user.Table:                user.ValidColumn,
 			workspace.Table:           workspace.ValidColumn,
 			workspacemembership.Table: workspacemembership.ValidColumn,

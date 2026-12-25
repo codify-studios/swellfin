@@ -14,6 +14,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
 )
 
@@ -56,6 +57,7 @@ func (s *Service) Delete(
 					project.IDEQ(projectID),
 					project.WorkspaceIDEQ(workspaceID),
 				).
+				ForUpdate().
 				Only(ctx)
 
 			if ent.IsNotFound(err) {
@@ -99,6 +101,26 @@ func (s *Service) Delete(
 			if hasEnvironments {
 				return fmt.Errorf(
 					"%w: project still contains environments",
+					ErrConflict,
+				)
+			}
+
+			hasSecrets, err := txClient.Secret.
+				Query().
+				Where(
+					secret.ProjectIDEQ(projectID),
+				).
+				Exist(ctx)
+			if err != nil {
+				return fmt.Errorf(
+					"check project secrets: %w",
+					err,
+				)
+			}
+
+			if hasSecrets {
+				return fmt.Errorf(
+					"%w: project still contains secrets",
 					ErrConflict,
 				)
 			}

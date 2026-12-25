@@ -10,6 +10,7 @@ import { ProjectEnvironments } from "@/components/environments/project-environme
 import { DeleteProjectDialog } from "@/components/projects/delete-project-dialog";
 import { EditProjectDialog } from "@/components/projects/edit-project-dialog";
 import { ProjectLifecycleDialog } from "@/components/projects/project-lifecycle-dialog";
+import { SecretsPanel } from "@/components/secrets/secrets-panel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,6 +26,7 @@ import {
   type DeleteProjectInput,
   type Project,
 } from "@/lib/projects";
+import { secretQueryKey } from "@/lib/secrets";
 import { targetQueryKey } from "@/lib/targets";
 import { cn } from "@/lib/utils";
 import { useRealtime } from "@/providers/realtime-context";
@@ -386,6 +388,16 @@ function ProjectDetailsScreen({ userId, workspaceId, projectId }: ProjectDetails
       <>
         <ProjectDetails project={query.data} workspaceName={workspace.name} />
 
+        {canManageLifecycle && (
+          <SecretsPanel
+            userId={userId}
+            scope={{ workspaceId: query.data.workspaceId, projectId: query.data.id }}
+            title="Project secrets"
+            readOnly={query.data.archivedAt !== null}
+            canDelete={canDelete}
+          />
+        )}
+
         <ProjectEnvironments
           userId={userId}
           project={query.data}
@@ -463,6 +475,10 @@ function ProjectDetailsScreen({ userId, workspaceId, projectId }: ProjectDetails
 
               void queryClient.invalidateQueries({
                 queryKey: targetQueryKey(userId, workspaceId),
+              });
+
+              void queryClient.invalidateQueries({
+                queryKey: secretQueryKey(userId, workspaceId),
               });
             }}
             className="rounded-md"

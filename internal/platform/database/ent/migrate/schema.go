@@ -3,6 +3,7 @@
 package migrate
 
 import (
+	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/dialect/sql/schema"
 	"entgo.io/ent/schema/field"
 )
@@ -143,6 +144,120 @@ var (
 			},
 		},
 	}
+	// SecretsColumns holds the columns for the "secrets" table.
+	SecretsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "name", Type: field.TypeString, Size: 128},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "disabled_at", Type: field.TypeTime, Nullable: true},
+		{Name: "environment_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "project_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "workspace_id", Type: field.TypeUUID},
+	}
+	// SecretsTable holds the schema information for the "secrets" table.
+	SecretsTable = &schema.Table{
+		Name:       "secrets",
+		Columns:    SecretsColumns,
+		PrimaryKey: []*schema.Column{SecretsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "secrets_environments_secrets",
+				Columns:    []*schema.Column{SecretsColumns[5]},
+				RefColumns: []*schema.Column{EnvironmentsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "secrets_projects_secrets",
+				Columns:    []*schema.Column{SecretsColumns[6]},
+				RefColumns: []*schema.Column{ProjectsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+			{
+				Symbol:     "secrets_workspaces_secrets",
+				Columns:    []*schema.Column{SecretsColumns[7]},
+				RefColumns: []*schema.Column{WorkspacesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "secret_workspace_id_name",
+				Unique:  true,
+				Columns: []*schema.Column{SecretsColumns[7], SecretsColumns[1]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "project_id IS NULL AND environment_id IS NULL",
+				},
+			},
+			{
+				Name:    "secret_project_id_name",
+				Unique:  true,
+				Columns: []*schema.Column{SecretsColumns[6], SecretsColumns[1]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "project_id IS NOT NULL",
+				},
+			},
+			{
+				Name:    "secret_environment_id_name",
+				Unique:  true,
+				Columns: []*schema.Column{SecretsColumns[5], SecretsColumns[1]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "environment_id IS NOT NULL",
+				},
+			},
+			{
+				Name:    "secret_workspace_id_project_id",
+				Unique:  false,
+				Columns: []*schema.Column{SecretsColumns[7], SecretsColumns[6]},
+			},
+			{
+				Name:    "secret_workspace_id_environment_id",
+				Unique:  false,
+				Columns: []*schema.Column{SecretsColumns[7], SecretsColumns[5]},
+			},
+		},
+	}
+	// SecretVersionsColumns holds the columns for the "secret_versions" table.
+	SecretVersionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "version", Type: field.TypeInt64},
+		{Name: "format_version", Type: field.TypeInt},
+		{Name: "algorithm", Type: field.TypeString, Size: 64},
+		{Name: "ciphertext", Type: field.TypeBytes},
+		{Name: "key_provider", Type: field.TypeString, Size: 64},
+		{Name: "key_id", Type: field.TypeString, Size: 512},
+		{Name: "key_version", Type: field.TypeInt64},
+		{Name: "wrapped_key", Type: field.TypeBytes},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "rewrapped_at", Type: field.TypeTime, Nullable: true},
+		{Name: "secret_id", Type: field.TypeUUID},
+	}
+	// SecretVersionsTable holds the schema information for the "secret_versions" table.
+	SecretVersionsTable = &schema.Table{
+		Name:       "secret_versions",
+		Columns:    SecretVersionsColumns,
+		PrimaryKey: []*schema.Column{SecretVersionsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "secret_versions_secrets_versions",
+				Columns:    []*schema.Column{SecretVersionsColumns[11]},
+				RefColumns: []*schema.Column{SecretsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "secretversion_secret_id_version",
+				Unique:  true,
+				Columns: []*schema.Column{SecretVersionsColumns[11], SecretVersionsColumns[1]},
+			},
+			{
+				Name:    "secretversion_key_provider_key_id_key_version",
+				Unique:  false,
+				Columns: []*schema.Column{SecretVersionsColumns[5], SecretVersionsColumns[6], SecretVersionsColumns[7]},
+			},
+		},
+	}
 	// UsersColumns holds the columns for the "users" table.
 	UsersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID},
@@ -220,6 +335,8 @@ var (
 		DeploymentTargetsTable,
 		EnvironmentsTable,
 		ProjectsTable,
+		SecretsTable,
+		SecretVersionsTable,
 		UsersTable,
 		WorkspacesTable,
 		WorkspaceMembershipsTable,
@@ -231,6 +348,23 @@ func init() {
 	EnvironmentsTable.ForeignKeys[0].RefTable = DeploymentTargetsTable
 	EnvironmentsTable.ForeignKeys[1].RefTable = ProjectsTable
 	ProjectsTable.ForeignKeys[0].RefTable = WorkspacesTable
+	SecretsTable.ForeignKeys[0].RefTable = EnvironmentsTable
+	SecretsTable.ForeignKeys[1].RefTable = ProjectsTable
+	SecretsTable.ForeignKeys[2].RefTable = WorkspacesTable
+	SecretsTable.Annotation = &entsql.Annotation{}
+	SecretsTable.Annotation.Checks = map[string]string{
+		"secret_name_format":     "name ~ '^[A-Z_][A-Z0-9_]{0,127}$'",
+		"secret_scope_exclusive": "project_id IS NULL OR environment_id IS NULL",
+	}
+	SecretVersionsTable.ForeignKeys[0].RefTable = SecretsTable
+	SecretVersionsTable.Annotation = &entsql.Annotation{}
+	SecretVersionsTable.Annotation.Checks = map[string]string{
+		"secret_ciphertext_size":         "octet_length(ciphertext) BETWEEN 28 AND 65564",
+		"secret_format_version_positive": "format_version > 0",
+		"secret_key_version_range":       "key_version BETWEEN 1 AND 4294967295",
+		"secret_version_positive":        "version > 0",
+		"secret_wrapped_key_size":        "octet_length(wrapped_key) BETWEEN 1 AND 16384",
+	}
 	WorkspaceMembershipsTable.ForeignKeys[0].RefTable = UsersTable
 	WorkspaceMembershipsTable.ForeignKeys[1].RefTable = WorkspacesTable
 }

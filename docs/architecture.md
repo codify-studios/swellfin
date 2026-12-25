@@ -55,7 +55,7 @@ Engine and Podman.
 
 ## 3. Resource model and authorization
 
-Workspaces own deployment target records and, once implemented, credential records. Projects own environments.
+Workspaces own deployment target records and scoped secret records. Projects own environments. Secrets have an immutable workspace, direct project or environment scope; each value version has an independent encrypted envelope.
 An environment has an optional, explicit target binding. Each build resolves an
 immutable source revision and produces an artifact or a multi-service
 artifact set. Each deployment revision pins artifact digests, environment,
@@ -63,17 +63,15 @@ target and configuration/secret versions.
 
 These names describe logical boundaries, not frozen database schemas.
 Existing project/environment archival rules remain authoritative. The implemented target model uses stable UUIDs, immutable workspace ownership and provider kind, workspace-scoped reserved slugs, and an archival timestamp. Environment bindings are nullable and validated against workspace ownership and active lifecycle state. A target referenced by any active or archived environment cannot be archived. See [Deployment Targets](deployment-targets.md) for the current model and RPC contract.
-Deletion of resources with dependent bindings, artifacts or revisions
-must be explicitly designed and protected; never cascade into data loss.
+Projects and environments with directly associated secrets cannot be permanently deleted, including when those secrets are disabled. The backend enforces scope ownership and restrictive database dependencies. Deletion of resources with future dependent bindings, artifacts or revisions must be explicitly designed and protected; never cascade into data loss.
 
-The backend authenticates and authorizes every operation. Target administration requires owner/admin permissions; members and viewers have read access within their workspace. Credential access and destructive operations require
-separate least-privilege policy. Do not trust client-supplied actor identity.
+The backend authenticates and authorizes every operation. Target administration requires owner/admin permissions; members and viewers have read access within their workspace. Secret metadata reads and mutations require owner/admin roles; permanent secret deletion requires owner, a disabled secret and exact name confirmation. Stored plaintext values are not exposed through application RPC. Future credential consumers and destructive operations require separate least-privilege policy. Do not trust client-supplied actor identity.
 Create new audit events in the same SQL transaction as required mutations.
 Publish small authoritatively scoped realtime invalidations after commit.
 
 ## 4. Connectivity and capability checks
 
-The current target foundation registers Docker Engine and Podman metadata only. The following connectivity and capability design remains planned (#11, #35 and #36); a target registration is not evidence that a host is connected, healthy or able to deploy.
+The current target foundation registers Docker Engine and Podman metadata only. Encrypted secret storage (#11) is implemented, but the following connectivity and capability design remains planned (#35 and #36); a target registration is not evidence that a host is connected, healthy or able to deploy.
 
 Agent-first connectivity for managed hosts: an outbound TLS connection,
 one-time enrollment token, rotating scoped machine credentials, authenticated
@@ -175,12 +173,25 @@ change history.
 
 ## 8. Security and cryptographic agility
 
-Encrypt recoverable credentials through versioned envelope encryption
-using AES-256-GCM with unique nonces and authenticated context. Keep the
-master key outside PostgreSQL, support rotation and recovery, and evaluate
-OpenBao Transit as an optional external key provider. Hash verification-only
-opaque tokens instead of retaining their cleartext. Use scoped short-lived
-provider and agent identities where possible.
+Recoverable secret storage is implemented (#11). Each value version uses
+AES-256-GCM envelope encryption with a fresh data key, unique nonce and
+authenticated immutable scope/resource/version context. Master wrapping keys
+remain outside PostgreSQL. The local keyring and optional OpenBao Transit
+are implemented providers. Key references and formats are versioned; the
+maintenance CLI supports keyring staging/activation, reference inventory,
+bounded transactional rewrapping and explicit provider migration. The
+OpenBao integration requires verified TLS 1.3 and a restricted application
+token. See [Secret Management](secret-management.md) for the actual access
+contract, provider configuration, rotation, backup and recovery procedures.
+
+Stored plaintext is write-only through application RPC. Secret notifications
+use an owner/admin-only workspace channel and contain only an invalidation
+type. Future jobs, agents, Git, registry and runtime consumers must resolve
+authorized references and independently enforce least privilege and
+redaction. Hash verification-only opaque tokens instead of retaining their
+cleartext when agent enrollment is introduced. Use scoped short-lived
+provider and agent identities where possible. Optional HashiCorp Vault
+compatibility is planned separately and is not currently supported.
 
 TLS 1.3 with supported hybrid X25519 + ML-KEM key exchange is the preferred
 post-quantum migration direction. Verify negotiation and termination
@@ -235,7 +246,7 @@ redaction and backpressure. Audit events remain separate from telemetry.
 ## 11. Implementation and release gates
 
 1. Provider-independent target metadata and environment binding (#9, implemented).
-2. Credentials (#11), River jobs, enrollment protocol and read-only probes.
+2. Encrypted secret storage (#11, implemented); River jobs, enrollment protocol, credential consumers and read-only probes remain planned.
 3. Git provider (#10), persisted changes/notifications, OCI registry and isolated workers.
 4. BuildKit Dockerfile/Containerfile (#12), Compose build, Railpack, import and supply-chain evidence.
 5. Docker/Podman revisions (#13), Compose deployment, runtime management (#14), Traefik and policy automation.

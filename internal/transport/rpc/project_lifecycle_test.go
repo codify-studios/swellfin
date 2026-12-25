@@ -645,11 +645,11 @@ func TestProjectLifecycleRPC(t *testing.T) {
 			"{}",
 		} {
 			t.Run(value, func(t *testing.T) {
-				data := []byte(fmt.Sprintf(
+				data := fmt.Appendf(nil,
 					`{"workspaceId":"%s","archived":%s}`,
 					workspace.ID.String(),
 					value,
-				))
+				)
 
 				call(
 					t,

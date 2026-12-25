@@ -13,8 +13,9 @@ swellfin is an open-source, self-hostable application delivery and operations pl
 - Project creation, listing, details, editing, archival, restoration and safe permanent deletion.
 - Project-scoped environment management, including the environment lifecycle.
 - Workspace-owned Docker Engine and Podman target metadata, lifecycle and explicit environment bindings.
+- Versioned, scoped encrypted secret storage, local keyring and OpenBao Transit wrapping providers, privileged secret lifecycle and key rotation maintenance.
 - Centrifuge RPC and workspace events over WebSocket, including distributed event delivery and authorization refresh.
-- Structured logging, server-generated request IDs and transactional audit events for project, environment and target mutations, including environment-to-target assignments.
+- Structured logging, server-generated request IDs and transactional audit events for project, environment and target mutations, including environment-to-target assignments, and secret lifecycle and wrapping-key changes.
 - Authentication and initial setup audit logging.
 - React, Refine and shadcn-based web application with light, dark and system themes.
 - GitHub Actions CI, dependency monitoring, vulnerability checks and Go unit and integration tests.
@@ -75,11 +76,12 @@ Checkboxes describe the currently known implementation progress. GitHub Issues r
   - [x] Define a provider-independent, workspace-scoped target model and Docker/Podman provider catalog.
   - [x] Support explicit environment-to-target bindings and protect referenced targets from archival.
   - [x] Implement authorized target management, audit events, realtime updates and Go integration tests.
-  - Host credentials, agent connectivity and health/capability probes are tracked separately in #11, #35 and #36. See [Deployment Targets](docs/deployment-targets.md).
-- [ ] [Implement encrypted secret management (#11)](https://github.com/codify-studios/swellfin/issues/11)
-  - Versioned envelope encryption, scoped credentials, key rotation and secret redaction.
-  - Crypto agility and a post-quantum migration strategy, including hybrid TLS where supported.
-  - Evaluate optional external key management through OpenBao.
+  - Secret storage is implemented in #11. Host credential consumption, agent connectivity and health/capability probes remain part of the future #35 and #36 work. See [Deployment Targets](docs/deployment-targets.md).
+- [x] [Implement encrypted secret management (#11)](https://github.com/codify-studios/swellfin/issues/11)
+  - Workspace, project and environment scopes; versioned AES-256-GCM envelope encryption, write-only values, role restrictions, redaction and transactional audit events.
+  - Local keyring and optional OpenBao Transit with verified TLS; key versioning, bounded rewrapping, provider migration and documented backup/recovery. Live OpenBao integration and simulated rotation tests.
+  - See [Secret Management](docs/secret-management.md). The implementation provides the storage foundation; agent token hashing, runtime credential consumption, further transport crypto agility and downstream redaction must be verified with their respective integrations.
+  - Future optional HashiCorp Vault provider compatibility remains a separate integration, not current support.
 - [ ] [Introduce durable River jobs and worker execution (#34)](https://github.com/codify-studios/swellfin/issues/34)
 - [ ] [Implement secure deployment agent enrollment and protocol (#35)](https://github.com/codify-studios/swellfin/issues/35)
   - Outbound authenticated connectivity, single-use enrollment tokens, rotating machine credentials and revocation.
@@ -217,6 +219,7 @@ All source modes follow the same digest-based OCI artifact contract. Users expli
 
 - [ ] [Integrate Dokploy deployment targets (#50)](https://github.com/codify-studios/swellfin/issues/50)
 - [ ] [Integrate Coolify deployment targets (#51)](https://github.com/codify-studios/swellfin/issues/51)
+- [ ] [Add optional HashiCorp Vault Transit integration (#58)](https://github.com/codify-studios/swellfin/issues/58)
 
 Each integration must verify credentials, supported API versions, artifact-based deployment, runtime status, logs and rollback capabilities. The platform must clearly report unsupported operations and avoid overriding provider-managed routing or workloads.
 

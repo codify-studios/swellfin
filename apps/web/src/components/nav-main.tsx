@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useSidebar } from "@/components/ui/sidebar-context";
 import { projectsPath } from "@/lib/projects";
+import { canManageSecrets, secretsPath } from "@/lib/secrets";
 import { useWorkspace } from "@/providers/workspace-context";
 
 export function NavMain() {
@@ -25,11 +26,16 @@ export function NavMain() {
 
       <SidebarMenu>
         {menuItems.map(({ key, name, label, icon, route }) => {
-          if (!route) {
+          if (!route || (name === "secrets" && !canManageSecrets(activeWorkspace?.role))) {
             return null;
           }
 
-          const destination = name === "projects" ? projectsPath(activeWorkspace?.id) : route;
+          const destination =
+            name === "projects"
+              ? projectsPath(activeWorkspace?.id)
+              : name === "secrets"
+                ? secretsPath(activeWorkspace?.id)
+                : route;
 
           const active = projectsRoute ? name === "projects" : key === selectedKey;
 

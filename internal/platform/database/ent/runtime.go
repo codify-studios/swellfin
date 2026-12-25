@@ -10,6 +10,8 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/schema"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/user"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspacemembership"
@@ -240,6 +242,117 @@ func init() {
 	projectDescID := projectFields[0].Descriptor()
 	// project.DefaultID holds the default value on creation for the id field.
 	project.DefaultID = projectDescID.Default.(func() uuid.UUID)
+	secretFields := schema.Secret{}.Fields()
+	_ = secretFields
+	// secretDescName is the schema descriptor for name field.
+	secretDescName := secretFields[4].Descriptor()
+	// secret.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	secret.NameValidator = func() func(string) error {
+		validators := secretDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+			validators[2].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// secretDescCreatedAt is the schema descriptor for created_at field.
+	secretDescCreatedAt := secretFields[5].Descriptor()
+	// secret.DefaultCreatedAt holds the default value on creation for the created_at field.
+	secret.DefaultCreatedAt = secretDescCreatedAt.Default.(func() time.Time)
+	// secretDescUpdatedAt is the schema descriptor for updated_at field.
+	secretDescUpdatedAt := secretFields[6].Descriptor()
+	// secret.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	secret.DefaultUpdatedAt = secretDescUpdatedAt.Default.(func() time.Time)
+	// secret.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	secret.UpdateDefaultUpdatedAt = secretDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// secretDescID is the schema descriptor for id field.
+	secretDescID := secretFields[0].Descriptor()
+	// secret.DefaultID holds the default value on creation for the id field.
+	secret.DefaultID = secretDescID.Default.(func() uuid.UUID)
+	secretversionFields := schema.SecretVersion{}.Fields()
+	_ = secretversionFields
+	// secretversionDescVersion is the schema descriptor for version field.
+	secretversionDescVersion := secretversionFields[2].Descriptor()
+	// secretversion.VersionValidator is a validator for the "version" field. It is called by the builders before save.
+	secretversion.VersionValidator = secretversionDescVersion.Validators[0].(func(int64) error)
+	// secretversionDescFormatVersion is the schema descriptor for format_version field.
+	secretversionDescFormatVersion := secretversionFields[3].Descriptor()
+	// secretversion.FormatVersionValidator is a validator for the "format_version" field. It is called by the builders before save.
+	secretversion.FormatVersionValidator = secretversionDescFormatVersion.Validators[0].(func(int) error)
+	// secretversionDescAlgorithm is the schema descriptor for algorithm field.
+	secretversionDescAlgorithm := secretversionFields[4].Descriptor()
+	// secretversion.AlgorithmValidator is a validator for the "algorithm" field. It is called by the builders before save.
+	secretversion.AlgorithmValidator = func() func(string) error {
+		validators := secretversionDescAlgorithm.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(algorithm string) error {
+			for _, fn := range fns {
+				if err := fn(algorithm); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// secretversionDescKeyProvider is the schema descriptor for key_provider field.
+	secretversionDescKeyProvider := secretversionFields[6].Descriptor()
+	// secretversion.KeyProviderValidator is a validator for the "key_provider" field. It is called by the builders before save.
+	secretversion.KeyProviderValidator = func() func(string) error {
+		validators := secretversionDescKeyProvider.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(key_provider string) error {
+			for _, fn := range fns {
+				if err := fn(key_provider); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// secretversionDescKeyID is the schema descriptor for key_id field.
+	secretversionDescKeyID := secretversionFields[7].Descriptor()
+	// secretversion.KeyIDValidator is a validator for the "key_id" field. It is called by the builders before save.
+	secretversion.KeyIDValidator = func() func(string) error {
+		validators := secretversionDescKeyID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(key_id string) error {
+			for _, fn := range fns {
+				if err := fn(key_id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// secretversionDescKeyVersion is the schema descriptor for key_version field.
+	secretversionDescKeyVersion := secretversionFields[8].Descriptor()
+	// secretversion.KeyVersionValidator is a validator for the "key_version" field. It is called by the builders before save.
+	secretversion.KeyVersionValidator = secretversionDescKeyVersion.Validators[0].(func(int64) error)
+	// secretversionDescCreatedAt is the schema descriptor for created_at field.
+	secretversionDescCreatedAt := secretversionFields[10].Descriptor()
+	// secretversion.DefaultCreatedAt holds the default value on creation for the created_at field.
+	secretversion.DefaultCreatedAt = secretversionDescCreatedAt.Default.(func() time.Time)
+	// secretversionDescID is the schema descriptor for id field.
+	secretversionDescID := secretversionFields[0].Descriptor()
+	// secretversion.DefaultID holds the default value on creation for the id field.
+	secretversion.DefaultID = secretversionDescID.Default.(func() uuid.UUID)
 	userFields := schema.User{}.Fields()
 	_ = userFields
 	// userDescEmail is the schema descriptor for email field.

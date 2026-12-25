@@ -15,7 +15,10 @@ import (
 const refreshInterval = 30 * time.Second
 
 func (r *Router) Register(node *centrifuge.Node) {
-	r.publisher = realtime.NewPublisher(node)
+	publisher := realtime.NewPublisher(node)
+
+	r.publisher = publisher
+	r.secretPublisher = publisher
 
 	node.OnConnecting(func(
 		ctx context.Context,

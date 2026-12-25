@@ -30,7 +30,19 @@ func (r *Router) authorizeWorkspaceSubscription(
 	defer cancel()
 
 	workspaceID, err := realtime.ParseWorkspaceChannel(channel)
+
+	secretChannel := false
+
 	if err != nil {
+		workspaceID, err = realtime.ParseSecretChannel(channel)
+		if err != nil {
+			return centrifuge.ErrorPermissionDenied
+		}
+
+		secretChannel = true
+	}
+
+	if secretChannel && r.secretService == nil {
 		return centrifuge.ErrorPermissionDenied
 	}
 
@@ -62,14 +74,24 @@ func (r *Router) authorizeWorkspaceSubscription(
 		return centrifuge.ErrorUnauthorized
 	}
 
+	roles := []workspacemembership.Role{
+		workspacemembership.RoleOwner,
+		workspacemembership.RoleAdmin,
+	}
+
+	if !secretChannel {
+		roles = append(
+			roles,
+			workspacemembership.RoleMember,
+			workspacemembership.RoleViewer,
+		)
+	}
+
 	err = r.workspaceService.RequireRole(
 		ctx,
 		actorID,
 		workspaceID,
-		workspacemembership.RoleOwner,
-		workspacemembership.RoleAdmin,
-		workspacemembership.RoleMember,
-		workspacemembership.RoleViewer,
+		roles...,
 	)
 
 	if errors.Is(err, workspaces.ErrAccessDenied) {
@@ -80,7 +102,6 @@ func (r *Router) authorizeWorkspaceSubscription(
 		slog.ErrorContext(
 			ctx,
 			"subscription authorization failed",
-			"error", err,
 		)
 
 		return centrifuge.ErrorInternal

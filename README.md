@@ -26,7 +26,7 @@ swellfin is being built to simplify the lifecycle of self-hosted applications, f
 
 The goal is a single workflow for connecting a Git repository, building an OCI artifact, deploying it to an environment and monitoring its runtime state.
 
-> **Development status:** swellfin is in early development. The platform foundation, project and environment management, and deployment target configuration are available. Runtime agent connectivity, application builds, deployments and runtime operations are not yet implemented. It is not ready for production use.
+> **Development status:** swellfin is in early development. The platform foundation, project and environment management, deployment target configuration and encrypted secret management are available. Runtime agent connectivity, application builds, deployments and runtime operations are not yet implemented. It is not ready for production use.
 
 ## Current capabilities
 
@@ -36,9 +36,10 @@ The goal is a single workflow for connecting a Git repository, building an OCI a
 - **Project lifecycle** — reversible archival and restoration, archived project views, read-only archived metadata, workspace-scoped slug reservation and guarded permanent deletion.
 - **Environment management** — project-scoped environment metadata, active and archived views, role-based lifecycle operations and explicitly confirmed permanent deletion.
 - **Deployment targets** — workspace-scoped Docker Engine and Podman target records, authorized environment assignment, archival and restoration. Host connectivity and health checks are planned separately.
+- **Secret management** — workspace-, project- and environment-scoped encrypted, versioned secrets; local keyring or optional OpenBao Transit; privileged write-only management, key rotation and explicit deletion. Secret delivery to builds and workloads is planned separately.
 - **Realtime communication** — Centrifuge RPC and distributed workspace events over WebSocket, with automatic client state synchronization.
-- **Logging and audit** — structured logging with request IDs, authentication auditing and transactional audit events for setup, project, environment and deployment target mutations, including target assignments.
-- **Web interface** — responsive workspace navigation, active and archived project views, project detail pages with environment management, workspace deployment target management and light, dark and system themes.
+- **Logging and audit** — structured logging with request IDs, authentication auditing and transactional audit events for setup, project, environment and deployment target mutations, including target assignments, and secret lifecycle and wrapping-key changes.
+- **Web interface** — responsive workspace navigation, active and archived project views, project detail pages with environment management, workspace deployment target management, scoped secret management and light, dark and system themes.
 - **Continuous integration** — backend and frontend quality checks, isolated Go integration tests, vulnerability scanning and protected main-branch workflows.
 
 ## Technology stack
@@ -49,6 +50,7 @@ The goal is a single workflow for connecting a Git repository, building an OCI a
 | Database | PostgreSQL, Ent, Atlas |
 | Cache and sessions | Valkey |
 | Realtime | Centrifuge |
+| Secret encryption | AES-256-GCM envelope encryption; local keyring or OpenBao Transit |
 | Web application | TypeScript, React, Refine, Vite |
 | UI | shadcn/ui, Tailwind CSS, Base UI |
 | Client state | TanStack Query |
@@ -66,11 +68,13 @@ Database mutations that require audit records persist those records in the same 
 
 Clients subscribe to workspace channels and reload authoritative state when notified of changes. Additional project- or environment-specific WebSocket connections are not required.
 
-Projects and environments can be archived and restored without losing their metadata or reserved slugs. Workspace owners can permanently delete archived resources with exact slug confirmation. Projects cannot be deleted while any environments remain.
+Projects and environments can be archived and restored without losing their metadata or reserved slugs. Workspace owners can permanently delete archived resources with exact slug confirmation. Projects cannot be deleted while any environments or project-scoped secrets remain. Environments cannot be deleted while scoped secrets remain. These safeguards include disabled secrets.
 
-Environments provide logical organization within a project and can be assigned to an active deployment target in the same workspace. Docker Engine and Podman are selectable target providers; registrations do not connect to a host or indicate readiness. Referenced targets cannot be archived until all environment assignments are removed. Runtime connectivity, capability checks, builds, secrets and workloads are not yet implemented.
+Environments provide logical organization within a project and can be assigned to an active deployment target in the same workspace. Docker Engine and Podman are selectable target providers; registrations do not connect to a host or indicate readiness. Referenced targets cannot be archived until all environment assignments are removed. Runtime connectivity, capability checks, builds and workloads are not yet implemented.
 
-See [Realtime Architecture](docs/realtime.md), [Project Lifecycle](docs/project-lifecycle.md), [Environment Lifecycle](docs/environment-lifecycle.md), [Deployment Targets](docs/deployment-targets.md) and [Audit Logging](docs/audit-logging.md) for additional information.
+Recoverable secret values are encrypted under versioned, context-bound envelopes; master wrapping keys stay outside PostgreSQL. Only workspace owners and administrators may manage secret metadata and values, with owner-only confirmed deletion. Stored values are never returned by application RPC. Secret changes use a separate privileged realtime channel.
+
+See [Realtime Architecture](docs/realtime.md), [Project Lifecycle](docs/project-lifecycle.md), [Environment Lifecycle](docs/environment-lifecycle.md), [Deployment Targets](docs/deployment-targets.md), [Secret Management](docs/secret-management.md) and [Audit Logging](docs/audit-logging.md) for additional information.
 
 ## Repository structure
 
@@ -101,6 +105,24 @@ test -e .env || cp .env.example .env
 ```
 
 Review `.env` and configure the local services. For plain HTTP development only, set `SWELLFIN_SESSION_COOKIE_SECURE=false` if necessary. Keep real credentials out of version control.
+
+Initialize a local encryption keyring once, outside the repository:
+
+```bash
+mkdir -p "$HOME/.config/swellfin/keys"
+chmod 700 "$HOME/.config/swellfin/keys"
+
+go run ./cmd/cli secrets keyring init \
+  --file "$HOME/.config/swellfin/keys/keyring.json" \
+  --key-id swellfin-local
+```
+
+Set `SWELLFIN_SECRETS_PROVIDER=local` and set
+`SWELLFIN_SECRETS_KEYRING_FILE` to the keyring's absolute path in the ignored
+`.env` file before starting the backend. Reuse an existing valid keyring
+rather than initializing a replacement. The CLI refuses to overwrite an
+existing file. See [Secret Management](docs/secret-management.md) for optional
+OpenBao configuration, rotation and recovery.
 
 Start the infrastructure and apply the database migrations:
 
@@ -151,7 +173,7 @@ All automated unit and integration tests are written in Go.
 
 The frontend is checked through formatting, linting, TypeScript compilation and production builds.
 
-Integration tests requiring PostgreSQL or Valkey can be skipped if their environment variables are not configured. For complete coverage, use the [isolated integration-test environment](docs/development.md#isolated-integration-tests).
+Integration tests requiring PostgreSQL or Valkey can be skipped if their environment variables are not configured. The real OpenBao TLS integration test can be run with `bash scripts/test-openbao.sh` (Docker or Podman, OpenSSL, curl and Go required); it uses an isolated disposable instance. For complete coverage, use the [isolated integration-test environment](docs/development.md#isolated-integration-tests).
 
 ## Roadmap
 
@@ -179,6 +201,7 @@ Detailed acceptance criteria and current progress are tracked in [GitHub Issues]
 | [Project Lifecycle](docs/project-lifecycle.md) | Project states, permissions, archival, restoration and deletion |
 | [Environment Lifecycle](docs/environment-lifecycle.md) | Project-scoped environments, permissions, lifecycle and deletion dependencies |
 | [Deployment Targets](docs/deployment-targets.md) | Provider catalog, target lifecycle, permissions and environment assignment |
+| [Secret Management](docs/secret-management.md) | Encrypted scopes, providers, key rotation, access control, backup and recovery |
 | [Architecture](docs/architecture.md) | Delivery platform architecture and engineering decisions |
 | [Realtime Architecture](docs/realtime.md) | WebSocket RPC, workspace subscriptions and distributed event delivery |
 | [Audit Logging](docs/audit-logging.md) | Audit events, request correlation, consistency and retention |

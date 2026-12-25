@@ -69,10 +69,10 @@ func newDistributedTestNode(
 	ctx context.Context,
 	databaseURL string,
 	valkeyURL string,
+	configure ...func(*Router, *ent.Client),
 ) *distributedTestNode {
 	t.Helper()
 
-	// Each node uses its own database connection pool.
 	store, err := database.Open(ctx, databaseURL)
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +84,6 @@ func newDistributedTestNode(
 		}
 	})
 
-	// Each node uses its own Valkey client.
 	options, err := valkey.ParseURL(valkeyURL)
 	if err != nil {
 		t.Fatal(err)
@@ -125,12 +124,20 @@ func newDistributedTestNode(
 		sessions,
 		workspaceService,
 		projectService,
-		environments.NewService(store.Client, workspaceService),
-		targets.NewService(store.Client, workspaceService),
+		environments.NewService(
+			store.Client,
+			workspaceService,
+		),
+		targets.NewService(
+			store.Client,
+			workspaceService,
+		),
 	)
 
-	// Start the actual production realtime service with
-	// the shared Valkey broker.
+	for _, configureRouter := range configure {
+		configureRouter(router, store.Client)
+	}
+
 	realtimeService, err := realtime.Start(
 		valkeyURL,
 		router.Register,
@@ -228,9 +235,21 @@ func newDistributedSubscription(
 ) *distributedSubscription {
 	t.Helper()
 
-	sub, err := client.NewSubscription(
+	return newDistributedChannelSubscription(
+		t,
+		client,
 		realtime.WorkspaceChannel(workspaceID),
 	)
+}
+
+func newDistributedChannelSubscription(
+	t *testing.T,
+	client *centrifugeclient.Client,
+	channel string,
+) *distributedSubscription {
+	t.Helper()
+
+	sub, err := client.NewSubscription(channel)
 	if err != nil {
 		t.Fatal(err)
 	}
