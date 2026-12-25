@@ -18,5 +18,6 @@
   },
   "[go]": {
     "editor.defaultFormatter": "golang.go"
-  }
+  },
+  "cSpell.words": ["secretversion"]
 }
