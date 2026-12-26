@@ -13,6 +13,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/predicate"
@@ -23,13 +25,15 @@ import (
 // DeploymentTargetQuery is the builder for querying DeploymentTarget entities.
 type DeploymentTargetQuery struct {
 	config
-	ctx              *QueryContext
-	order            []deploymenttarget.OrderOption
-	inters           []Interceptor
-	predicates       []predicate.DeploymentTarget
-	withWorkspace    *WorkspaceQuery
-	withEnvironments *EnvironmentQuery
-	modifiers        []func(*sql.Selector)
+	ctx                       *QueryContext
+	order                     []deploymenttarget.OrderOption
+	inters                    []Interceptor
+	predicates                []predicate.DeploymentTarget
+	withWorkspace             *WorkspaceQuery
+	withEnvironments          *EnvironmentQuery
+	withAgents                *AgentQuery
+	withAgentEnrollmentTokens *AgentEnrollmentTokenQuery
+	modifiers                 []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -103,6 +107,50 @@ func (_q *DeploymentTargetQuery) QueryEnvironments() *EnvironmentQuery {
 			sqlgraph.From(deploymenttarget.Table, deploymenttarget.FieldID, selector),
 			sqlgraph.To(environment.Table, environment.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, deploymenttarget.EnvironmentsTable, deploymenttarget.EnvironmentsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryAgents chains the current query on the "agents" edge.
+func (_q *DeploymentTargetQuery) QueryAgents() *AgentQuery {
+	query := (&AgentClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(deploymenttarget.Table, deploymenttarget.FieldID, selector),
+			sqlgraph.To(agent.Table, agent.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, deploymenttarget.AgentsTable, deploymenttarget.AgentsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryAgentEnrollmentTokens chains the current query on the "agent_enrollment_tokens" edge.
+func (_q *DeploymentTargetQuery) QueryAgentEnrollmentTokens() *AgentEnrollmentTokenQuery {
+	query := (&AgentEnrollmentTokenClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(deploymenttarget.Table, deploymenttarget.FieldID, selector),
+			sqlgraph.To(agentenrollmenttoken.Table, agentenrollmenttoken.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, deploymenttarget.AgentEnrollmentTokensTable, deploymenttarget.AgentEnrollmentTokensColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -297,13 +345,15 @@ func (_q *DeploymentTargetQuery) Clone() *DeploymentTargetQuery {
 		return nil
 	}
 	return &DeploymentTargetQuery{
-		config:           _q.config,
-		ctx:              _q.ctx.Clone(),
-		order:            append([]deploymenttarget.OrderOption{}, _q.order...),
-		inters:           append([]Interceptor{}, _q.inters...),
-		predicates:       append([]predicate.DeploymentTarget{}, _q.predicates...),
-		withWorkspace:    _q.withWorkspace.Clone(),
-		withEnvironments: _q.withEnvironments.Clone(),
+		config:                    _q.config,
+		ctx:                       _q.ctx.Clone(),
+		order:                     append([]deploymenttarget.OrderOption{}, _q.order...),
+		inters:                    append([]Interceptor{}, _q.inters...),
+		predicates:                append([]predicate.DeploymentTarget{}, _q.predicates...),
+		withWorkspace:             _q.withWorkspace.Clone(),
+		withEnvironments:          _q.withEnvironments.Clone(),
+		withAgents:                _q.withAgents.Clone(),
+		withAgentEnrollmentTokens: _q.withAgentEnrollmentTokens.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -329,6 +379,28 @@ func (_q *DeploymentTargetQuery) WithEnvironments(opts ...func(*EnvironmentQuery
 		opt(query)
 	}
 	_q.withEnvironments = query
+	return _q
+}
+
+// WithAgents tells the query-builder to eager-load the nodes that are connected to
+// the "agents" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *DeploymentTargetQuery) WithAgents(opts ...func(*AgentQuery)) *DeploymentTargetQuery {
+	query := (&AgentClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withAgents = query
+	return _q
+}
+
+// WithAgentEnrollmentTokens tells the query-builder to eager-load the nodes that are connected to
+// the "agent_enrollment_tokens" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *DeploymentTargetQuery) WithAgentEnrollmentTokens(opts ...func(*AgentEnrollmentTokenQuery)) *DeploymentTargetQuery {
+	query := (&AgentEnrollmentTokenClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withAgentEnrollmentTokens = query
 	return _q
 }
 
@@ -410,9 +482,11 @@ func (_q *DeploymentTargetQuery) sqlAll(ctx context.Context, hooks ...queryHook)
 	var (
 		nodes       = []*DeploymentTarget{}
 		_spec       = _q.querySpec()
-		loadedTypes = [2]bool{
+		loadedTypes = [4]bool{
 			_q.withWorkspace != nil,
 			_q.withEnvironments != nil,
+			_q.withAgents != nil,
+			_q.withAgentEnrollmentTokens != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -446,6 +520,22 @@ func (_q *DeploymentTargetQuery) sqlAll(ctx context.Context, hooks ...queryHook)
 		if err := _q.loadEnvironments(ctx, query, nodes,
 			func(n *DeploymentTarget) { n.Edges.Environments = []*Environment{} },
 			func(n *DeploymentTarget, e *Environment) { n.Edges.Environments = append(n.Edges.Environments, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withAgents; query != nil {
+		if err := _q.loadAgents(ctx, query, nodes,
+			func(n *DeploymentTarget) { n.Edges.Agents = []*Agent{} },
+			func(n *DeploymentTarget, e *Agent) { n.Edges.Agents = append(n.Edges.Agents, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withAgentEnrollmentTokens; query != nil {
+		if err := _q.loadAgentEnrollmentTokens(ctx, query, nodes,
+			func(n *DeploymentTarget) { n.Edges.AgentEnrollmentTokens = []*AgentEnrollmentToken{} },
+			func(n *DeploymentTarget, e *AgentEnrollmentToken) {
+				n.Edges.AgentEnrollmentTokens = append(n.Edges.AgentEnrollmentTokens, e)
+			}); err != nil {
 			return nil, err
 		}
 	}
@@ -509,6 +599,66 @@ func (_q *DeploymentTargetQuery) loadEnvironments(ctx context.Context, query *En
 		node, ok := nodeids[*fk]
 		if !ok {
 			return fmt.Errorf(`unexpected referenced foreign-key "deployment_target_id" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *DeploymentTargetQuery) loadAgents(ctx context.Context, query *AgentQuery, nodes []*DeploymentTarget, init func(*DeploymentTarget), assign func(*DeploymentTarget, *Agent)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[uuid.UUID]*DeploymentTarget)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(agent.FieldTargetID)
+	}
+	query.Where(predicate.Agent(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(deploymenttarget.AgentsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.TargetID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "target_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *DeploymentTargetQuery) loadAgentEnrollmentTokens(ctx context.Context, query *AgentEnrollmentTokenQuery, nodes []*DeploymentTarget, init func(*DeploymentTarget), assign func(*DeploymentTarget, *AgentEnrollmentToken)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[uuid.UUID]*DeploymentTarget)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(agentenrollmenttoken.FieldTargetID)
+	}
+	query.Where(predicate.AgentEnrollmentToken(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(deploymenttarget.AgentEnrollmentTokensColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.TargetID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "target_id" returned %v for node %v`, fk, n.ID)
 		}
 		assign(node, n)
 	}

@@ -502,6 +502,52 @@ func HasEnvironmentsWith(preds ...predicate.Environment) predicate.DeploymentTar
 	})
 }
 
+// HasAgents applies the HasEdge predicate on the "agents" edge.
+func HasAgents() predicate.DeploymentTarget {
+	return predicate.DeploymentTarget(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, AgentsTable, AgentsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasAgentsWith applies the HasEdge predicate on the "agents" edge with a given conditions (other predicates).
+func HasAgentsWith(preds ...predicate.Agent) predicate.DeploymentTarget {
+	return predicate.DeploymentTarget(func(s *sql.Selector) {
+		step := newAgentsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasAgentEnrollmentTokens applies the HasEdge predicate on the "agent_enrollment_tokens" edge.
+func HasAgentEnrollmentTokens() predicate.DeploymentTarget {
+	return predicate.DeploymentTarget(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, AgentEnrollmentTokensTable, AgentEnrollmentTokensColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasAgentEnrollmentTokensWith applies the HasEdge predicate on the "agent_enrollment_tokens" edge with a given conditions (other predicates).
+func HasAgentEnrollmentTokensWith(preds ...predicate.AgentEnrollmentToken) predicate.DeploymentTarget {
+	return predicate.DeploymentTarget(func(s *sql.Selector) {
+		step := newAgentEnrollmentTokensStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.DeploymentTarget) predicate.DeploymentTarget {
 	return predicate.DeploymentTarget(sql.AndPredicates(predicates...))

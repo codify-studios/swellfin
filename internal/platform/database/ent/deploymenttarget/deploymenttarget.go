@@ -36,6 +36,10 @@ const (
 	EdgeWorkspace = "workspace"
 	// EdgeEnvironments holds the string denoting the environments edge name in mutations.
 	EdgeEnvironments = "environments"
+	// EdgeAgents holds the string denoting the agents edge name in mutations.
+	EdgeAgents = "agents"
+	// EdgeAgentEnrollmentTokens holds the string denoting the agent_enrollment_tokens edge name in mutations.
+	EdgeAgentEnrollmentTokens = "agent_enrollment_tokens"
 	// Table holds the table name of the deploymenttarget in the database.
 	Table = "deployment_targets"
 	// WorkspaceTable is the table that holds the workspace relation/edge.
@@ -52,6 +56,20 @@ const (
 	EnvironmentsInverseTable = "environments"
 	// EnvironmentsColumn is the table column denoting the environments relation/edge.
 	EnvironmentsColumn = "deployment_target_id"
+	// AgentsTable is the table that holds the agents relation/edge.
+	AgentsTable = "agents"
+	// AgentsInverseTable is the table name for the Agent entity.
+	// It exists in this package in order to avoid circular dependency with the "agent" package.
+	AgentsInverseTable = "agents"
+	// AgentsColumn is the table column denoting the agents relation/edge.
+	AgentsColumn = "target_id"
+	// AgentEnrollmentTokensTable is the table that holds the agent_enrollment_tokens relation/edge.
+	AgentEnrollmentTokensTable = "agent_enrollment_tokens"
+	// AgentEnrollmentTokensInverseTable is the table name for the AgentEnrollmentToken entity.
+	// It exists in this package in order to avoid circular dependency with the "agentenrollmenttoken" package.
+	AgentEnrollmentTokensInverseTable = "agent_enrollment_tokens"
+	// AgentEnrollmentTokensColumn is the table column denoting the agent_enrollment_tokens relation/edge.
+	AgentEnrollmentTokensColumn = "target_id"
 )
 
 // Columns holds all SQL columns for deploymenttarget fields.
@@ -187,6 +205,34 @@ func ByEnvironments(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newEnvironmentsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByAgentsCount orders the results by agents count.
+func ByAgentsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newAgentsStep(), opts...)
+	}
+}
+
+// ByAgents orders the results by agents terms.
+func ByAgents(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAgentsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByAgentEnrollmentTokensCount orders the results by agent_enrollment_tokens count.
+func ByAgentEnrollmentTokensCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newAgentEnrollmentTokensStep(), opts...)
+	}
+}
+
+// ByAgentEnrollmentTokens orders the results by agent_enrollment_tokens terms.
+func ByAgentEnrollmentTokens(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAgentEnrollmentTokensStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newWorkspaceStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -199,5 +245,19 @@ func newEnvironmentsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(EnvironmentsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, EnvironmentsTable, EnvironmentsColumn),
+	)
+}
+func newAgentsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AgentsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, AgentsTable, AgentsColumn),
+	)
+}
+func newAgentEnrollmentTokensStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AgentEnrollmentTokensInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, AgentEnrollmentTokensTable, AgentEnrollmentTokensColumn),
 	)
 }

@@ -1,0 +1,30 @@
+-- Create "agents" table
+CREATE TABLE "agents" ("id" uuid NOT NULL, "session_id" uuid NULL, "protocol_version" bigint NULL, "agent_version" character varying NOT NULL DEFAULT '', "session_started_at" timestamptz NULL, "last_seen_at" timestamptz NULL, "created_at" timestamptz NOT NULL, "updated_at" timestamptz NOT NULL, "revoked_at" timestamptz NULL, "target_id" uuid NOT NULL, PRIMARY KEY ("id"), CONSTRAINT "agents_deployment_targets_agents" FOREIGN KEY ("target_id") REFERENCES "deployment_targets" ("id") ON UPDATE NO ACTION ON DELETE RESTRICT, CONSTRAINT "agent_protocol_version_range" CHECK ((protocol_version IS NULL) OR ((protocol_version >= 1) AND (protocol_version <= 65535))), CONSTRAINT "agent_revoked_session" CHECK ((revoked_at IS NULL) OR (session_id IS NULL)), CONSTRAINT "agent_session_consistency" CHECK (((session_id IS NULL) AND (protocol_version IS NULL) AND (session_started_at IS NULL)) OR ((session_id IS NOT NULL) AND (protocol_version IS NOT NULL) AND (session_started_at IS NOT NULL) AND (last_seen_at IS NOT NULL))));
+-- Create index "agent_last_seen_at" to table: "agents"
+CREATE INDEX "agent_last_seen_at" ON "agents" ("last_seen_at");
+-- Create index "agent_target_id" to table: "agents"
+CREATE UNIQUE INDEX "agent_target_id" ON "agents" ("target_id") WHERE (revoked_at IS NULL);
+-- Create index "agent_target_id_created_at" to table: "agents"
+CREATE INDEX "agent_target_id_created_at" ON "agents" ("target_id", "created_at");
+-- Create "agent_credentials" table
+CREATE TABLE "agent_credentials" ("id" uuid NOT NULL, "certificate_der" bytea NOT NULL, "fingerprint" bytea NOT NULL, "public_key_fingerprint" bytea NOT NULL, "issuer_fingerprint" bytea NOT NULL, "state" character varying NOT NULL DEFAULT 'pending', "not_before" timestamptz NOT NULL, "expires_at" timestamptz NOT NULL, "created_at" timestamptz NOT NULL, "activated_at" timestamptz NULL, "revoked_at" timestamptz NULL, "agent_id" uuid NOT NULL, PRIMARY KEY ("id"), CONSTRAINT "agent_credentials_agents_credentials" FOREIGN KEY ("agent_id") REFERENCES "agents" ("id") ON UPDATE NO ACTION ON DELETE RESTRICT, CONSTRAINT "agent_credential_activation_time" CHECK ((activated_at IS NULL) OR ((activated_at >= created_at) AND (activated_at < expires_at))), CONSTRAINT "agent_credential_certificate_size" CHECK ((octet_length(certificate_der) >= 1) AND (octet_length(certificate_der) <= 16384)), CONSTRAINT "agent_credential_fingerprint_size" CHECK ((octet_length(fingerprint) = 32) AND (octet_length(public_key_fingerprint) = 32) AND (octet_length(issuer_fingerprint) = 32)), CONSTRAINT "agent_credential_revocation_time" CHECK ((revoked_at IS NULL) OR ((revoked_at >= created_at) AND ((activated_at IS NULL) OR (revoked_at >= activated_at)))), CONSTRAINT "agent_credential_state_consistency" CHECK ((((state)::text = 'pending'::text) AND (activated_at IS NULL) AND (revoked_at IS NULL)) OR (((state)::text = 'active'::text) AND (activated_at IS NOT NULL) AND (revoked_at IS NULL)) OR (((state)::text = 'revoked'::text) AND (revoked_at IS NOT NULL))), CONSTRAINT "agent_credential_validity" CHECK ((not_before <= created_at) AND (expires_at > created_at) AND (expires_at <= (not_before + '24:00:00'::interval))));
+-- Create index "agentcredential_agent_id_created_at" to table: "agent_credentials"
+CREATE INDEX "agentcredential_agent_id_created_at" ON "agent_credentials" ("agent_id", "created_at");
+-- Create index "agentcredential_agent_id_state" to table: "agent_credentials"
+CREATE UNIQUE INDEX "agentcredential_agent_id_state" ON "agent_credentials" ("agent_id", "state") WHERE ((state)::text = ANY ((ARRAY['pending'::character varying, 'active'::character varying])::text[]));
+-- Create index "agentcredential_expires_at" to table: "agent_credentials"
+CREATE INDEX "agentcredential_expires_at" ON "agent_credentials" ("expires_at");
+-- Create index "agentcredential_fingerprint" to table: "agent_credentials"
+CREATE UNIQUE INDEX "agentcredential_fingerprint" ON "agent_credentials" ("fingerprint");
+-- Create index "agentcredential_public_key_fingerprint" to table: "agent_credentials"
+CREATE UNIQUE INDEX "agentcredential_public_key_fingerprint" ON "agent_credentials" ("public_key_fingerprint");
+-- Create "agent_enrollment_tokens" table
+CREATE TABLE "agent_enrollment_tokens" ("id" uuid NOT NULL, "created_by" uuid NOT NULL, "token_hash" bytea NOT NULL, "created_at" timestamptz NOT NULL, "expires_at" timestamptz NOT NULL, "consumed_at" timestamptz NULL, "revoked_at" timestamptz NULL, "target_id" uuid NOT NULL, PRIMARY KEY ("id"), CONSTRAINT "agent_enrollment_tokens_deploy_8a573da5e2fb100b5861c45a10fc5bc0" FOREIGN KEY ("target_id") REFERENCES "deployment_targets" ("id") ON UPDATE NO ACTION ON DELETE RESTRICT, CONSTRAINT "agent_enrollment_token_consumed_at" CHECK ((consumed_at IS NULL) OR ((consumed_at >= created_at) AND (consumed_at < expires_at))), CONSTRAINT "agent_enrollment_token_expiration" CHECK ((expires_at > created_at) AND (expires_at <= (created_at + '00:15:00'::interval))), CONSTRAINT "agent_enrollment_token_hash_length" CHECK (octet_length(token_hash) = 32), CONSTRAINT "agent_enrollment_token_revoked_at" CHECK ((revoked_at IS NULL) OR (revoked_at >= created_at)), CONSTRAINT "agent_enrollment_token_terminal_state" CHECK ((consumed_at IS NULL) OR (revoked_at IS NULL)));
+-- Create index "agentenrollmenttoken_expires_at" to table: "agent_enrollment_tokens"
+CREATE INDEX "agentenrollmenttoken_expires_at" ON "agent_enrollment_tokens" ("expires_at");
+-- Create index "agentenrollmenttoken_target_id" to table: "agent_enrollment_tokens"
+CREATE UNIQUE INDEX "agentenrollmenttoken_target_id" ON "agent_enrollment_tokens" ("target_id") WHERE ((consumed_at IS NULL) AND (revoked_at IS NULL));
+-- Create index "agentenrollmenttoken_target_id_created_at" to table: "agent_enrollment_tokens"
+CREATE INDEX "agentenrollmenttoken_target_id_created_at" ON "agent_enrollment_tokens" ("target_id", "created_at");
+-- Create index "agentenrollmenttoken_token_hash" to table: "agent_enrollment_tokens"
+CREATE UNIQUE INDEX "agentenrollmenttoken_token_hash" ON "agent_enrollment_tokens" ("token_hash");

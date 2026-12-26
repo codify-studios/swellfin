@@ -1,4 +1,4 @@
-h1:1gwc0Wb7qTNeAj+BdNk2EILdgpdUXyn5JJ/lSIqfhNY=
+h1:Q0gRY3ZLq84ZBQcc7MFgLWgsV+hJFDVLuvnnK3v+htY=
 20261221220916_initial.sql h1:/s8mpn9FS5xhGv1qhAADaMmjBicporokEnBA/i6V71I=
 20261221224846_add_users_and_memberships.sql h1:Z2dJrrL0Zkro22O4B5ZNqNBny+pqzkyuxKkbg0YbHw8=
 20261222084000_add_projects.sql h1:HMiYHJK4/Jq0iApeeZ4D3KErU2XE2iOQ3Seg3zOVNG0=
@@ -9,3 +9,4 @@ h1:1gwc0Wb7qTNeAj+BdNk2EILdgpdUXyn5JJ/lSIqfhNY=
 20261224061231_add_secrets.sql h1:0HDlwIryzKPTs9paZ5QIbE9gtWHUYzgPqSqncWhIx3k=
 20261224070322_add_project_secret_scope.sql h1:qS1ALnlCX5vPBU9Dv6j+qBSTvlkFYMQBIebGFFy9Jco=
 20261225082644_add_operations.sql h1:F5IWWd+ykPmKwa+zk/LEuaZADgj7ajJps7ErDIDSDRk=
+20261226095118_add_agent_enrollment.sql h1:4rOyK7mAum9VweXoPemGBJdKQG4UvYXQ1ebDGXh7WJ8=

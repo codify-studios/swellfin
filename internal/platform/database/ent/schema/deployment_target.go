@@ -70,6 +70,16 @@ func (DeploymentTarget) Edges() []ent.Edge {
 			Annotations(
 				entsql.OnDelete(entsql.Restrict),
 			),
+
+		edge.To("agents", Agent.Type).
+			Annotations(
+				entsql.OnDelete(entsql.Restrict),
+			),
+
+		edge.To("agent_enrollment_tokens", AgentEnrollmentToken.Type).
+			Annotations(
+				entsql.OnDelete(entsql.Restrict),
+			),
 	}
 }
 

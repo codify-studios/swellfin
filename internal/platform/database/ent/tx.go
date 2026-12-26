@@ -12,6 +12,12 @@ import (
 // Tx is a transactional client that is created by calling Client.Tx().
 type Tx struct {
 	config
+	// Agent is the client for interacting with the Agent builders.
+	Agent *AgentClient
+	// AgentCredential is the client for interacting with the AgentCredential builders.
+	AgentCredential *AgentCredentialClient
+	// AgentEnrollmentToken is the client for interacting with the AgentEnrollmentToken builders.
+	AgentEnrollmentToken *AgentEnrollmentTokenClient
 	// AuditEvent is the client for interacting with the AuditEvent builders.
 	AuditEvent *AuditEventClient
 	// DeploymentTarget is the client for interacting with the DeploymentTarget builders.
@@ -163,6 +169,9 @@ func (tx *Tx) Client() *Client {
 }
 
 func (tx *Tx) init() {
+	tx.Agent = NewAgentClient(tx.config)
+	tx.AgentCredential = NewAgentCredentialClient(tx.config)
+	tx.AgentEnrollmentToken = NewAgentEnrollmentTokenClient(tx.config)
 	tx.AuditEvent = NewAuditEventClient(tx.config)
 	tx.DeploymentTarget = NewDeploymentTargetClient(tx.config)
 	tx.Environment = NewEnvironmentClient(tx.config)
@@ -182,7 +191,7 @@ func (tx *Tx) init() {
 // of them in order to commit or rollback the transaction.
 //
 // If a closed transaction is embedded in one of the generated entities, and the entity
-// applies a query, for example: AuditEvent.QueryXXX(), the query will be executed
+// applies a query, for example: Agent.QueryXXX(), the query will be executed
 // through the driver which created this transaction.
 //
 // Note that txDriver is not goroutine safe.
