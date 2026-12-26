@@ -232,5 +232,5 @@ swellfin is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0)
 ---
 
 <p align="center">
-  Made with ❤️ by <a href="https://github.com/codify-studios">codifyStudios</a>
+  Made with ❤️ by <a href="https://github.com/codify-studios">codifystudios</a>
 </p>
