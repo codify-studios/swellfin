@@ -109,8 +109,19 @@ jobs:
       - name: Check database migration status
         run: atlas migrate status --env local
 
+      - name: Apply River migrations
+        run: moon run backend:jobs-migrate
+
       - name: Run Go unit and integration tests
         run: go test -count=1 -v ./...
+
+      - name: Test worker concurrency and transactions
+        run: |
+          go test -race -count=1 -v \
+            ./internal/platform/database \
+            ./internal/platform/jobs \
+            ./internal/modules/operations \
+            ./internal/bootstrap
 
       - name: Run live OpenBao integration test
         env:
@@ -118,7 +129,9 @@ jobs:
         run: bash scripts/test-openbao.sh
 
       - name: Build backend
-        run: moon run backend:build
+        run: |
+          moon run backend:build
+          moon run backend:build-worker
 
       - name: Check Go module files
         run: git diff --exit-code -- go.mod go.sum

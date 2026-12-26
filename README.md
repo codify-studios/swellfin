@@ -26,7 +26,7 @@ swellfin is being built to simplify the lifecycle of self-hosted applications, f
 
 The goal is a single workflow for connecting a Git repository, building an OCI artifact, deploying it to an environment and monitoring its runtime state.
 
-> **Development status:** swellfin is in early development. The platform foundation, project and environment management, deployment target configuration and encrypted secret management are available. Runtime agent connectivity, application builds, deployments and runtime operations are not yet implemented. It is not ready for production use.
+> **Development status:** swellfin is in early development. The platform foundation, project and environment management, deployment target configuration, encrypted secret management and durable asynchronous job execution are available. Runtime agent connectivity, application builds, deployments and runtime operations are not yet implemented. It is not ready for production use.
 
 ## Current capabilities
 
@@ -37,6 +37,7 @@ The goal is a single workflow for connecting a Git repository, building an OCI a
 - **Environment management** — project-scoped environment metadata, active and archived views, role-based lifecycle operations and explicitly confirmed permanent deletion.
 - **Deployment targets** — workspace-scoped Docker Engine and Podman target records, authorized environment assignment, archival and restoration. Host connectivity and health checks are planned separately.
 - **Secret management** — workspace-, project- and environment-scoped encrypted, versioned secrets; local keyring or optional OpenBao Transit; privileged write-only management, key rotation and explicit deletion. Secret delivery to builds and workloads is planned separately.
+- **Durable job execution** — PostgreSQL-backed River queues, atomic operation enqueueing, persistent execution state, bounded retries, cancellation, reconciliation and a separately runnable worker process.
 - **Realtime communication** — Centrifuge RPC and distributed workspace events over WebSocket, with automatic client state synchronization.
 - **Logging and audit** — structured logging with request IDs, authentication auditing and transactional audit events for setup, project, environment and deployment target mutations, including target assignments, and secret lifecycle and wrapping-key changes.
 - **Web interface** — responsive workspace navigation, active and archived project views, project detail pages with environment management, workspace deployment target management, scoped secret management and light, dark and system themes.
@@ -49,6 +50,7 @@ The goal is a single workflow for connecting a Git repository, building an OCI a
 | Backend | Go |
 | Database | PostgreSQL, Ent, Atlas |
 | Cache and sessions | Valkey |
+| Durable jobs | River OSS, PostgreSQL |
 | Realtime | Centrifuge |
 | Secret encryption | AES-256-GCM envelope encryption; local keyring or OpenBao Transit |
 | Web application | TypeScript, React, Refine, Vite |
@@ -63,6 +65,8 @@ The goal is a single workflow for connecting a Git repository, building an OCI a
 The web application uses HTTP for authentication and a persistent WebSocket connection for application RPC and realtime workspace events.
 
 The Go backend validates sessions and enforces authorization before accessing workspace resources. PostgreSQL stores authoritative application data and audit events, while Valkey supports sessions and distributed realtime messaging.
+
+Asynchronous operations are persisted in PostgreSQL and enqueued transactionally through River. A separate Go worker executes jobs, handles retries and cancellation, and reconciles operation state. See [Durable Job Execution](docs/job-execution.md).
 
 Database mutations that require audit records persist those records in the same transaction as the state change. Realtime notifications are sent after successful commits.
 
@@ -81,7 +85,7 @@ See [Realtime Architecture](docs/realtime.md), [Project Lifecycle](docs/project-
 ```text
 .github/         CI workflows and dependency update configuration
 apps/web/        React web application
-cmd/             Server, administration CLI and migration entry points
+cmd/             Server, worker, administration CLI and migration entry points
 db/migrations/   Versioned database migrations
 deploy/compose/  Local infrastructure configuration
 docs/            Project documentation
@@ -132,6 +136,7 @@ docker compose --env-file .env \
   up -d --wait --wait-timeout 120
 
 moon run backend:migrate-apply
+moon run backend:jobs-migrate
 ```
 
 Initialize the first owner and workspace on a new database:
@@ -144,10 +149,14 @@ go run ./cmd/cli setup \
   --slug local
 ```
 
-Start the backend and web application in separate terminals:
+Start the backend, worker and web application in separate terminals:
 
 ```bash
 moon run backend:dev
+```
+
+```bash
+moon run backend:dev-worker
 ```
 
 ```bash
@@ -202,6 +211,7 @@ Detailed acceptance criteria and current progress are tracked in [GitHub Issues]
 | [Environment Lifecycle](docs/environment-lifecycle.md) | Project-scoped environments, permissions, lifecycle and deletion dependencies |
 | [Deployment Targets](docs/deployment-targets.md) | Provider catalog, target lifecycle, permissions and environment assignment |
 | [Secret Management](docs/secret-management.md) | Encrypted scopes, providers, key rotation, access control, backup and recovery |
+| [Durable Job Execution](docs/job-execution.md) | River migrations, operation lifecycle, retries, cancellation, worker recovery and health checks |
 | [Architecture](docs/architecture.md) | Delivery platform architecture and engineering decisions |
 | [Realtime Architecture](docs/realtime.md) | WebSocket RPC, workspace subscriptions and distributed event delivery |
 | [Audit Logging](docs/audit-logging.md) | Audit events, request correlation, consistency and retention |

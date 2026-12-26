@@ -112,6 +112,57 @@ var (
 			},
 		},
 	}
+	// OperationsColumns holds the columns for the "operations" table.
+	OperationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "requested_by", Type: field.TypeUUID, Nullable: true},
+		{Name: "kind", Type: field.TypeString, Size: 80},
+		{Name: "idempotency_key", Type: field.TypeString, Size: 128},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"queued", "running", "retrying", "cancel_requested", "succeeded", "failed", "canceled"}, Default: "queued"},
+		{Name: "river_job_id", Type: field.TypeInt64, Unique: true},
+		{Name: "attempt_count", Type: field.TypeInt, Default: 0},
+		{Name: "max_attempts", Type: field.TypeInt},
+		{Name: "timeout_seconds", Type: field.TypeInt},
+		{Name: "run_token", Type: field.TypeUUID, Nullable: true},
+		{Name: "error_code", Type: field.TypeString, Size: 80, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "started_at", Type: field.TypeTime, Nullable: true},
+		{Name: "finished_at", Type: field.TypeTime, Nullable: true},
+		{Name: "cancel_requested_at", Type: field.TypeTime, Nullable: true},
+		{Name: "workspace_id", Type: field.TypeUUID},
+	}
+	// OperationsTable holds the schema information for the "operations" table.
+	OperationsTable = &schema.Table{
+		Name:       "operations",
+		Columns:    OperationsColumns,
+		PrimaryKey: []*schema.Column{OperationsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "operations_workspaces_operations",
+				Columns:    []*schema.Column{OperationsColumns[16]},
+				RefColumns: []*schema.Column{WorkspacesColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "operation_workspace_id_kind_idempotency_key",
+				Unique:  true,
+				Columns: []*schema.Column{OperationsColumns[16], OperationsColumns[2], OperationsColumns[3]},
+			},
+			{
+				Name:    "operation_workspace_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{OperationsColumns[16], OperationsColumns[11]},
+			},
+			{
+				Name:    "operation_status_updated_at",
+				Unique:  false,
+				Columns: []*schema.Column{OperationsColumns[4], OperationsColumns[12]},
+			},
+		},
+	}
 	// ProjectsColumns holds the columns for the "projects" table.
 	ProjectsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID},
@@ -334,6 +385,7 @@ var (
 		AuditEventsTable,
 		DeploymentTargetsTable,
 		EnvironmentsTable,
+		OperationsTable,
 		ProjectsTable,
 		SecretsTable,
 		SecretVersionsTable,
@@ -347,6 +399,15 @@ func init() {
 	DeploymentTargetsTable.ForeignKeys[0].RefTable = WorkspacesTable
 	EnvironmentsTable.ForeignKeys[0].RefTable = DeploymentTargetsTable
 	EnvironmentsTable.ForeignKeys[1].RefTable = ProjectsTable
+	OperationsTable.ForeignKeys[0].RefTable = WorkspacesTable
+	OperationsTable.Annotation = &entsql.Annotation{}
+	OperationsTable.Annotation.Checks = map[string]string{
+		"operation_attempt_bounds":          "\n\t\t\t\tmax_attempts BETWEEN 1 AND 10\n\t\t\t\tAND attempt_count BETWEEN 0 AND max_attempts\n\t\t\t",
+		"operation_finished_at_consistency": "\n\t\t\t\t(\n\t\t\t\t\tstatus IN ('succeeded', 'failed', 'canceled')\n\t\t\t\t\tAND finished_at IS NOT NULL\n\t\t\t\t)\n\t\t\t\tOR\n\t\t\t\t(\n\t\t\t\t\tstatus NOT IN ('succeeded', 'failed', 'canceled')\n\t\t\t\t\tAND finished_at IS NULL\n\t\t\t\t)\n\t\t\t",
+		"operation_job_id_positive":         "\n\t\t\t\triver_job_id > 0\n\t\t\t",
+		"operation_status_valid":            "\n\t\t\t\tstatus IN (\n\t\t\t\t\t'queued',\n\t\t\t\t\t'running',\n\t\t\t\t\t'retrying',\n\t\t\t\t\t'cancel_requested',\n\t\t\t\t\t'succeeded',\n\t\t\t\t\t'failed',\n\t\t\t\t\t'canceled'\n\t\t\t\t)\n\t\t\t",
+		"operation_timeout_bounds":          "\n\t\t\t\ttimeout_seconds BETWEEN 1 AND 86400\n\t\t\t",
+	}
 	ProjectsTable.ForeignKeys[0].RefTable = WorkspacesTable
 	SecretsTable.ForeignKeys[0].RefTable = EnvironmentsTable
 	SecretsTable.ForeignKeys[1].RefTable = ProjectsTable

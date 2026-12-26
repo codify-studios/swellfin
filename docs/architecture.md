@@ -134,18 +134,20 @@ images. A digest is not a security review or a guarantee of reproducibility.
 
 ## 6. Durable jobs and deployment reconciliation
 
-Use River OSS with PostgreSQL and a separately runnable Go worker.
+The durable job foundation uses River OSS with PostgreSQL and a separately runnable Go worker (`cmd/worker`). Operation state and River job insertion share a single SQL transaction through the database transaction adapter. River migrations are versioned separately from Atlas application migrations.
 Keep business state in relational tables, not solely queue entries.
 Use one actual transaction for durable mutation plus enqueue, or a tested
 transactional outbox where the Ent and queue transaction APIs differ.
 Never assume two separate committed writes are atomic.
 
-Build, deploy, verify, rollback and target check are durable job types.
+The initial internal `noop` operation verifies execution, bounded retries, cancellation, duplicate delivery protection, execution tokens and reconciliation. Build, deploy, verify, rollback and target check are planned durable operation types.
 Jobs must tolerate retries and uncertain remote responses using stable
 operation IDs, idempotency, bounded timeouts and reconciliation.
 Serialize incompatible resource operations and make cancellation explicit.
 Do not promise exactly-once execution. Valkey remains the session and
 realtime broker, not the durable queue.
+
+Workers provide separate liveness and readiness endpoints, bounded concurrency and graceful shutdown. Interrupted jobs can resume without consuming their retry budget. See [Durable Job Execution](job-execution.md) for implementation details and current limitations.
 
 Deployment lifecycle: request -> queue -> apply -> verify -> ready or
 failed/canceled. Store desired and observed revisions separately, including
@@ -246,7 +248,7 @@ redaction and backpressure. Audit events remain separate from telemetry.
 ## 11. Implementation and release gates
 
 1. Provider-independent target metadata and environment binding (#9, implemented).
-2. Encrypted secret storage (#11, implemented); River jobs, enrollment protocol, credential consumers and read-only probes remain planned.
+2. Encrypted secret storage (#11) and the durable River job foundation (#34) are implemented; enrollment protocol, credential consumers and read-only probes remain planned.
 3. Git provider (#10), persisted changes/notifications, OCI registry and isolated workers.
 4. BuildKit Dockerfile/Containerfile (#12), Compose build, Railpack, import and supply-chain evidence.
 5. Docker/Podman revisions (#13), Compose deployment, runtime management (#14), Traefik and policy automation.

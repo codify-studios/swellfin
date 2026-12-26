@@ -54,5 +54,9 @@ func (Workspace) Edges() []ent.Edge {
 			Annotations(
 				entsql.OnDelete(entsql.Restrict),
 			),
+		edge.To("operations", Operation.Type).
+			Annotations(
+				entsql.OnDelete(entsql.Restrict),
+			),
 	}
 }

@@ -21,12 +21,27 @@ tasks:
       cache: false
       persistent: true
 
+  dev-worker:
+    command: 'go run ./cmd/worker'
+    inputs:
+      - '@group(backend)'
+    options:
+      cache: false
+      persistent: true
+
   build:
     command: 'go build -o bin/swellfin-server ./cmd/server'
     inputs:
       - '@group(backend)'
     outputs:
       - 'bin/swellfin-server'
+
+  build-worker:
+    command: 'go build -o bin/swellfin-worker ./cmd/worker'
+    inputs:
+      - '@group(backend)'
+    outputs:
+      - 'bin/swellfin-worker'
 
   test:
     command: 'go test ./...'
@@ -80,5 +95,12 @@ tasks:
       atlas migrate status --env local
     inputs:
       - '@group(migrations)'
+    options:
+      cache: false
+
+  jobs-migrate:
+    command: 'go run ./cmd/cli jobs migrate'
+    inputs:
+      - '@group(backend)'
     options:
       cache: false
