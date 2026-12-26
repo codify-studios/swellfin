@@ -151,6 +151,22 @@ func validateEvent(event Event) error {
 			)
 		}
 
+	case ActionAgentEnrollmentTokenCreated,
+		ActionAgentEnrollmentTokenRevoked,
+		ActionAgentEnrollmentTokenConsumed,
+		ActionAgentEnrolled,
+		ActionAgentRevoked,
+		ActionAgentCredentialIssued,
+		ActionAgentCredentialActivated,
+		ActionAgentCredentialRevoked:
+
+		if !validAgentEvent(event) {
+			return fmt.Errorf(
+				"%w: invalid agent event",
+				ErrInvalidEvent,
+			)
+		}
+
 	case ActionAuthLogin, ActionAuthLogout:
 		if event.ActorType != auditevent.ActorTypeUser ||
 			event.ActorID == uuid.Nil ||
@@ -208,4 +224,53 @@ func validSystemSecretKeyEvent(event Event) bool {
 		event.ResourceType == ResourceSecretVersion &&
 		event.ResourceID != uuid.Nil &&
 		event.Outcome == auditevent.OutcomeSuccess
+}
+
+func validAgentEvent(event Event) bool {
+	if event.WorkspaceID == uuid.Nil ||
+		event.ResourceID == uuid.Nil ||
+		event.RequestID == uuid.Nil ||
+		event.Outcome != auditevent.OutcomeSuccess {
+		return false
+	}
+
+	isUser := event.ActorType == auditevent.ActorTypeUser &&
+		event.ActorID != uuid.Nil
+
+	isSystem := event.ActorType == auditevent.ActorTypeSystem &&
+		event.ActorID == uuid.Nil
+
+	switch event.Action {
+	case ActionAgentEnrollmentTokenCreated:
+		return isUser &&
+			event.ResourceType == ResourceAgentEnrollmentToken
+
+	case ActionAgentEnrollmentTokenRevoked:
+		return (isUser || isSystem) &&
+			event.ResourceType == ResourceAgentEnrollmentToken
+
+	case ActionAgentEnrollmentTokenConsumed:
+		return isSystem &&
+			event.ResourceType == ResourceAgentEnrollmentToken
+
+	case ActionAgentEnrolled:
+		return isSystem &&
+			event.ResourceType == ResourceAgent
+
+	case ActionAgentRevoked:
+		return isUser &&
+			event.ResourceType == ResourceAgent
+
+	case ActionAgentCredentialIssued,
+		ActionAgentCredentialActivated:
+		return isSystem &&
+			event.ResourceType == ResourceAgentCredential
+
+	case ActionAgentCredentialRevoked:
+		return (isUser || isSystem) &&
+			event.ResourceType == ResourceAgentCredential
+
+	default:
+		return false
+	}
 }

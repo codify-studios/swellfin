@@ -9,6 +9,162 @@ import (
 )
 
 var (
+	// AgentsColumns holds the columns for the "agents" table.
+	AgentsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "session_id", Type: field.TypeUUID, Nullable: true},
+		{Name: "protocol_version", Type: field.TypeInt, Nullable: true},
+		{Name: "agent_version", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "session_started_at", Type: field.TypeTime, Nullable: true},
+		{Name: "last_seen_at", Type: field.TypeTime, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "revoked_at", Type: field.TypeTime, Nullable: true},
+		{Name: "target_id", Type: field.TypeUUID},
+	}
+	// AgentsTable holds the schema information for the "agents" table.
+	AgentsTable = &schema.Table{
+		Name:       "agents",
+		Columns:    AgentsColumns,
+		PrimaryKey: []*schema.Column{AgentsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "agents_deployment_targets_agents",
+				Columns:    []*schema.Column{AgentsColumns[9]},
+				RefColumns: []*schema.Column{DeploymentTargetsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "agent_target_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{AgentsColumns[9], AgentsColumns[6]},
+			},
+			{
+				Name:    "agent_target_id",
+				Unique:  true,
+				Columns: []*schema.Column{AgentsColumns[9]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "revoked_at IS NULL",
+				},
+			},
+			{
+				Name:    "agent_last_seen_at",
+				Unique:  false,
+				Columns: []*schema.Column{AgentsColumns[5]},
+			},
+		},
+	}
+	// AgentCredentialsColumns holds the columns for the "agent_credentials" table.
+	AgentCredentialsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "certificate_der", Type: field.TypeBytes},
+		{Name: "fingerprint", Type: field.TypeBytes},
+		{Name: "public_key_fingerprint", Type: field.TypeBytes},
+		{Name: "issuer_fingerprint", Type: field.TypeBytes},
+		{Name: "state", Type: field.TypeEnum, Enums: []string{"pending", "active", "revoked"}, Default: "pending"},
+		{Name: "not_before", Type: field.TypeTime},
+		{Name: "expires_at", Type: field.TypeTime},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "activated_at", Type: field.TypeTime, Nullable: true},
+		{Name: "revoked_at", Type: field.TypeTime, Nullable: true},
+		{Name: "agent_id", Type: field.TypeUUID},
+	}
+	// AgentCredentialsTable holds the schema information for the "agent_credentials" table.
+	AgentCredentialsTable = &schema.Table{
+		Name:       "agent_credentials",
+		Columns:    AgentCredentialsColumns,
+		PrimaryKey: []*schema.Column{AgentCredentialsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "agent_credentials_agents_credentials",
+				Columns:    []*schema.Column{AgentCredentialsColumns[11]},
+				RefColumns: []*schema.Column{AgentsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "agentcredential_fingerprint",
+				Unique:  true,
+				Columns: []*schema.Column{AgentCredentialsColumns[2]},
+			},
+			{
+				Name:    "agentcredential_public_key_fingerprint",
+				Unique:  true,
+				Columns: []*schema.Column{AgentCredentialsColumns[3]},
+			},
+			{
+				Name:    "agentcredential_agent_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{AgentCredentialsColumns[11], AgentCredentialsColumns[8]},
+			},
+			{
+				Name:    "agentcredential_agent_id_state",
+				Unique:  true,
+				Columns: []*schema.Column{AgentCredentialsColumns[11], AgentCredentialsColumns[5]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "state IN ('pending', 'active')",
+				},
+			},
+			{
+				Name:    "agentcredential_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{AgentCredentialsColumns[7]},
+			},
+		},
+	}
+	// AgentEnrollmentTokensColumns holds the columns for the "agent_enrollment_tokens" table.
+	AgentEnrollmentTokensColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "created_by", Type: field.TypeUUID},
+		{Name: "token_hash", Type: field.TypeBytes},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "expires_at", Type: field.TypeTime},
+		{Name: "consumed_at", Type: field.TypeTime, Nullable: true},
+		{Name: "revoked_at", Type: field.TypeTime, Nullable: true},
+		{Name: "target_id", Type: field.TypeUUID},
+	}
+	// AgentEnrollmentTokensTable holds the schema information for the "agent_enrollment_tokens" table.
+	AgentEnrollmentTokensTable = &schema.Table{
+		Name:       "agent_enrollment_tokens",
+		Columns:    AgentEnrollmentTokensColumns,
+		PrimaryKey: []*schema.Column{AgentEnrollmentTokensColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "agent_enrollment_tokens_deployment_targets_agent_enrollment_tokens",
+				Columns:    []*schema.Column{AgentEnrollmentTokensColumns[7]},
+				RefColumns: []*schema.Column{DeploymentTargetsColumns[0]},
+				OnDelete:   schema.Restrict,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "agentenrollmenttoken_token_hash",
+				Unique:  true,
+				Columns: []*schema.Column{AgentEnrollmentTokensColumns[2]},
+			},
+			{
+				Name:    "agentenrollmenttoken_target_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{AgentEnrollmentTokensColumns[7], AgentEnrollmentTokensColumns[3]},
+			},
+			{
+				Name:    "agentenrollmenttoken_target_id",
+				Unique:  true,
+				Columns: []*schema.Column{AgentEnrollmentTokensColumns[7]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "consumed_at IS NULL AND revoked_at IS NULL",
+				},
+			},
+			{
+				Name:    "agentenrollmenttoken_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{AgentEnrollmentTokensColumns[4]},
+			},
+		},
+	}
 	// AuditEventsColumns holds the columns for the "audit_events" table.
 	AuditEventsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID},
@@ -382,6 +538,9 @@ var (
 	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
+		AgentsTable,
+		AgentCredentialsTable,
+		AgentEnrollmentTokensTable,
 		AuditEventsTable,
 		DeploymentTargetsTable,
 		EnvironmentsTable,
@@ -396,6 +555,32 @@ var (
 )
 
 func init() {
+	AgentsTable.ForeignKeys[0].RefTable = DeploymentTargetsTable
+	AgentsTable.Annotation = &entsql.Annotation{}
+	AgentsTable.Annotation.Checks = map[string]string{
+		"agent_protocol_version_range": "\n\t\t\t\t\tprotocol_version IS NULL OR\n\t\t\t\t\tprotocol_version BETWEEN 1 AND 65535\n\t\t\t\t",
+		"agent_revoked_session":        "\n\t\t\t\t\trevoked_at IS NULL OR\n\t\t\t\t\tsession_id IS NULL\n\t\t\t\t",
+		"agent_session_consistency":    "\n\t\t\t\t\t(\n\t\t\t\t\t\tsession_id IS NULL AND\n\t\t\t\t\t\tprotocol_version IS NULL AND\n\t\t\t\t\t\tsession_started_at IS NULL\n\t\t\t\t\t) OR (\n\t\t\t\t\t\tsession_id IS NOT NULL AND\n\t\t\t\t\t\tprotocol_version IS NOT NULL AND\n\t\t\t\t\t\tsession_started_at IS NOT NULL AND\n\t\t\t\t\t\tlast_seen_at IS NOT NULL\n\t\t\t\t\t)\n\t\t\t\t",
+	}
+	AgentCredentialsTable.ForeignKeys[0].RefTable = AgentsTable
+	AgentCredentialsTable.Annotation = &entsql.Annotation{}
+	AgentCredentialsTable.Annotation.Checks = map[string]string{
+		"agent_credential_activation_time":   "\n\t\t\t\t\tactivated_at IS NULL OR (\n\t\t\t\t\t\tactivated_at >= created_at AND\n\t\t\t\t\t\tactivated_at < expires_at\n\t\t\t\t\t)\n\t\t\t\t",
+		"agent_credential_certificate_size":  "\n\t\t\t\t\toctet_length(certificate_der)\n\t\t\t\t\tBETWEEN 1 AND 16384\n\t\t\t\t",
+		"agent_credential_fingerprint_size":  "\n\t\t\t\t\toctet_length(fingerprint) = 32 AND\n\t\t\t\t\toctet_length(public_key_fingerprint) = 32 AND\n\t\t\t\t\toctet_length(issuer_fingerprint) = 32\n\t\t\t\t",
+		"agent_credential_revocation_time":   "\n\t\t\t\t\trevoked_at IS NULL OR (\n\t\t\t\t\t\trevoked_at >= created_at AND (\n\t\t\t\t\t\t\tactivated_at IS NULL OR\n\t\t\t\t\t\t\trevoked_at >= activated_at\n\t\t\t\t\t\t)\n\t\t\t\t\t)\n\t\t\t\t",
+		"agent_credential_state_consistency": "\n\t\t\t\t\t(\n\t\t\t\t\t\tstate = 'pending' AND\n\t\t\t\t\t\tactivated_at IS NULL AND\n\t\t\t\t\t\trevoked_at IS NULL\n\t\t\t\t\t) OR (\n\t\t\t\t\t\tstate = 'active' AND\n\t\t\t\t\t\tactivated_at IS NOT NULL AND\n\t\t\t\t\t\trevoked_at IS NULL\n\t\t\t\t\t) OR (\n\t\t\t\t\t\tstate = 'revoked' AND\n\t\t\t\t\t\trevoked_at IS NOT NULL\n\t\t\t\t\t)\n\t\t\t\t",
+		"agent_credential_validity":          "\n\t\t\t\t\tnot_before <= created_at AND\n\t\t\t\t\texpires_at > created_at AND\n\t\t\t\t\texpires_at <= not_before + INTERVAL '24 hours'\n\t\t\t\t",
+	}
+	AgentEnrollmentTokensTable.ForeignKeys[0].RefTable = DeploymentTargetsTable
+	AgentEnrollmentTokensTable.Annotation = &entsql.Annotation{}
+	AgentEnrollmentTokensTable.Annotation.Checks = map[string]string{
+		"agent_enrollment_token_consumed_at":    "\n\t\t\t\t\tconsumed_at IS NULL OR (\n\t\t\t\t\t\tconsumed_at >= created_at AND\n\t\t\t\t\t\tconsumed_at < expires_at\n\t\t\t\t\t)\n\t\t\t\t",
+		"agent_enrollment_token_expiration":     "\n\t\t\t\t\texpires_at > created_at AND\n\t\t\t\t\texpires_at <= created_at + INTERVAL '15 minutes'\n\t\t\t\t",
+		"agent_enrollment_token_hash_length":    "\n\t\t\t\t\toctet_length(token_hash) = 32\n\t\t\t\t",
+		"agent_enrollment_token_revoked_at":     "\n\t\t\t\t\trevoked_at IS NULL OR\n\t\t\t\t\trevoked_at >= created_at\n\t\t\t\t",
+		"agent_enrollment_token_terminal_state": "\n\t\t\t\t\tconsumed_at IS NULL OR\n\t\t\t\t\trevoked_at IS NULL\n\t\t\t\t",
+	}
 	DeploymentTargetsTable.ForeignKeys[0].RefTable = WorkspacesTable
 	EnvironmentsTable.ForeignKeys[0].RefTable = DeploymentTargetsTable
 	EnvironmentsTable.ForeignKeys[1].RefTable = ProjectsTable

@@ -12,6 +12,9 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
@@ -82,16 +85,19 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
-			auditevent.Table:          auditevent.ValidColumn,
-			deploymenttarget.Table:    deploymenttarget.ValidColumn,
-			environment.Table:         environment.ValidColumn,
-			operation.Table:           operation.ValidColumn,
-			project.Table:             project.ValidColumn,
-			secret.Table:              secret.ValidColumn,
-			secretversion.Table:       secretversion.ValidColumn,
-			user.Table:                user.ValidColumn,
-			workspace.Table:           workspace.ValidColumn,
-			workspacemembership.Table: workspacemembership.ValidColumn,
+			agent.Table:                agent.ValidColumn,
+			agentcredential.Table:      agentcredential.ValidColumn,
+			agentenrollmenttoken.Table: agentenrollmenttoken.ValidColumn,
+			auditevent.Table:           auditevent.ValidColumn,
+			deploymenttarget.Table:     deploymenttarget.ValidColumn,
+			environment.Table:          environment.ValidColumn,
+			operation.Table:            operation.ValidColumn,
+			project.Table:              project.ValidColumn,
+			secret.Table:               secret.ValidColumn,
+			secretversion.Table:        secretversion.ValidColumn,
+			user.Table:                 user.ValidColumn,
+			workspace.Table:            workspace.ValidColumn,
+			workspacemembership.Table:  workspacemembership.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

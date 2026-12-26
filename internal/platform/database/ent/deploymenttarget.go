@@ -47,9 +47,13 @@ type DeploymentTargetEdges struct {
 	Workspace *Workspace `json:"workspace,omitempty"`
 	// Environments holds the value of the environments edge.
 	Environments []*Environment `json:"environments,omitempty"`
+	// Agents holds the value of the agents edge.
+	Agents []*Agent `json:"agents,omitempty"`
+	// AgentEnrollmentTokens holds the value of the agent_enrollment_tokens edge.
+	AgentEnrollmentTokens []*AgentEnrollmentToken `json:"agent_enrollment_tokens,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [2]bool
+	loadedTypes [4]bool
 }
 
 // WorkspaceOrErr returns the Workspace value or an error if the edge
@@ -70,6 +74,24 @@ func (e DeploymentTargetEdges) EnvironmentsOrErr() ([]*Environment, error) {
 		return e.Environments, nil
 	}
 	return nil, &NotLoadedError{edge: "environments"}
+}
+
+// AgentsOrErr returns the Agents value or an error if the edge
+// was not loaded in eager-loading.
+func (e DeploymentTargetEdges) AgentsOrErr() ([]*Agent, error) {
+	if e.loadedTypes[2] {
+		return e.Agents, nil
+	}
+	return nil, &NotLoadedError{edge: "agents"}
+}
+
+// AgentEnrollmentTokensOrErr returns the AgentEnrollmentTokens value or an error if the edge
+// was not loaded in eager-loading.
+func (e DeploymentTargetEdges) AgentEnrollmentTokensOrErr() ([]*AgentEnrollmentToken, error) {
+	if e.loadedTypes[3] {
+		return e.AgentEnrollmentTokens, nil
+	}
+	return nil, &NotLoadedError{edge: "agent_enrollment_tokens"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -174,6 +196,16 @@ func (_m *DeploymentTarget) QueryWorkspace() *WorkspaceQuery {
 // QueryEnvironments queries the "environments" edge of the DeploymentTarget entity.
 func (_m *DeploymentTarget) QueryEnvironments() *EnvironmentQuery {
 	return NewDeploymentTargetClient(_m.config).QueryEnvironments(_m)
+}
+
+// QueryAgents queries the "agents" edge of the DeploymentTarget entity.
+func (_m *DeploymentTarget) QueryAgents() *AgentQuery {
+	return NewDeploymentTargetClient(_m.config).QueryAgents(_m)
+}
+
+// QueryAgentEnrollmentTokens queries the "agent_enrollment_tokens" edge of the DeploymentTarget entity.
+func (_m *DeploymentTarget) QueryAgentEnrollmentTokens() *AgentEnrollmentTokenQuery {
+	return NewDeploymentTargetClient(_m.config).QueryAgentEnrollmentTokens(_m)
 }
 
 // Update returns a builder for updating this DeploymentTarget.

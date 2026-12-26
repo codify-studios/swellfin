@@ -10,6 +10,8 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/workspace"
@@ -135,6 +137,36 @@ func (_c *DeploymentTargetCreate) AddEnvironments(v ...*Environment) *Deployment
 		ids[i] = v[i].ID
 	}
 	return _c.AddEnvironmentIDs(ids...)
+}
+
+// AddAgentIDs adds the "agents" edge to the Agent entity by IDs.
+func (_c *DeploymentTargetCreate) AddAgentIDs(ids ...uuid.UUID) *DeploymentTargetCreate {
+	_c.mutation.AddAgentIDs(ids...)
+	return _c
+}
+
+// AddAgents adds the "agents" edges to the Agent entity.
+func (_c *DeploymentTargetCreate) AddAgents(v ...*Agent) *DeploymentTargetCreate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddAgentIDs(ids...)
+}
+
+// AddAgentEnrollmentTokenIDs adds the "agent_enrollment_tokens" edge to the AgentEnrollmentToken entity by IDs.
+func (_c *DeploymentTargetCreate) AddAgentEnrollmentTokenIDs(ids ...uuid.UUID) *DeploymentTargetCreate {
+	_c.mutation.AddAgentEnrollmentTokenIDs(ids...)
+	return _c
+}
+
+// AddAgentEnrollmentTokens adds the "agent_enrollment_tokens" edges to the AgentEnrollmentToken entity.
+func (_c *DeploymentTargetCreate) AddAgentEnrollmentTokens(v ...*AgentEnrollmentToken) *DeploymentTargetCreate {
+	ids := make([]uuid.UUID, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddAgentEnrollmentTokenIDs(ids...)
 }
 
 // Mutation returns the DeploymentTargetMutation object of the builder.
@@ -325,6 +357,38 @@ func (_c *DeploymentTargetCreate) createSpec() (*DeploymentTarget, *sqlgraph.Cre
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(environment.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AgentsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   deploymenttarget.AgentsTable,
+			Columns: []string{deploymenttarget.AgentsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(agent.FieldID, field.TypeUUID),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AgentEnrollmentTokensIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   deploymenttarget.AgentEnrollmentTokensTable,
+			Columns: []string{deploymenttarget.AgentEnrollmentTokensColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(agentenrollmenttoken.FieldID, field.TypeUUID),
 			},
 		}
 		for _, k := range nodes {

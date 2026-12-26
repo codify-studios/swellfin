@@ -62,3 +62,22 @@ type Event struct {
 	Outcome      auditevent.Outcome
 	RequestID    uuid.UUID
 }
+
+const (
+	ActionAgentEnrollmentTokenCreated  Action = "agent.enrollment_token.created"
+	ActionAgentEnrollmentTokenRevoked  Action = "agent.enrollment_token.revoked"
+	ActionAgentEnrollmentTokenConsumed Action = "agent.enrollment_token.consumed"
+
+	ActionAgentEnrolled Action = "agent.enrolled"
+	ActionAgentRevoked  Action = "agent.revoked"
+
+	ActionAgentCredentialIssued    Action = "agent.credential.issued"
+	ActionAgentCredentialActivated Action = "agent.credential.activated"
+	ActionAgentCredentialRevoked   Action = "agent.credential.revoked"
+)
+
+const (
+	ResourceAgent                ResourceType = "agent"
+	ResourceAgentEnrollmentToken ResourceType = "agent_enrollment_token"
+	ResourceAgentCredential      ResourceType = "agent_credential"
+)

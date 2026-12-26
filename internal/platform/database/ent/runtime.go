@@ -5,6 +5,9 @@ package ent
 import (
 	"time"
 
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agent"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentcredential"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/agentenrollmenttoken"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
@@ -23,6 +26,66 @@ import (
 // (default values, validators, hooks and policies) and stitches it
 // to their package variables.
 func init() {
+	agentFields := schema.Agent{}.Fields()
+	_ = agentFields
+	// agentDescProtocolVersion is the schema descriptor for protocol_version field.
+	agentDescProtocolVersion := agentFields[3].Descriptor()
+	// agent.ProtocolVersionValidator is a validator for the "protocol_version" field. It is called by the builders before save.
+	agent.ProtocolVersionValidator = func() func(int) error {
+		validators := agentDescProtocolVersion.Validators
+		fns := [...]func(int) error{
+			validators[0].(func(int) error),
+			validators[1].(func(int) error),
+		}
+		return func(protocol_version int) error {
+			for _, fn := range fns {
+				if err := fn(protocol_version); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// agentDescAgentVersion is the schema descriptor for agent_version field.
+	agentDescAgentVersion := agentFields[4].Descriptor()
+	// agent.DefaultAgentVersion holds the default value on creation for the agent_version field.
+	agent.DefaultAgentVersion = agentDescAgentVersion.Default.(string)
+	// agent.AgentVersionValidator is a validator for the "agent_version" field. It is called by the builders before save.
+	agent.AgentVersionValidator = agentDescAgentVersion.Validators[0].(func(string) error)
+	// agentDescCreatedAt is the schema descriptor for created_at field.
+	agentDescCreatedAt := agentFields[7].Descriptor()
+	// agent.DefaultCreatedAt holds the default value on creation for the created_at field.
+	agent.DefaultCreatedAt = agentDescCreatedAt.Default.(func() time.Time)
+	// agentDescUpdatedAt is the schema descriptor for updated_at field.
+	agentDescUpdatedAt := agentFields[8].Descriptor()
+	// agent.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	agent.DefaultUpdatedAt = agentDescUpdatedAt.Default.(func() time.Time)
+	// agent.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	agent.UpdateDefaultUpdatedAt = agentDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// agentDescID is the schema descriptor for id field.
+	agentDescID := agentFields[0].Descriptor()
+	// agent.DefaultID holds the default value on creation for the id field.
+	agent.DefaultID = agentDescID.Default.(func() uuid.UUID)
+	agentcredentialFields := schema.AgentCredential{}.Fields()
+	_ = agentcredentialFields
+	// agentcredentialDescCreatedAt is the schema descriptor for created_at field.
+	agentcredentialDescCreatedAt := agentcredentialFields[9].Descriptor()
+	// agentcredential.DefaultCreatedAt holds the default value on creation for the created_at field.
+	agentcredential.DefaultCreatedAt = agentcredentialDescCreatedAt.Default.(func() time.Time)
+	// agentcredentialDescID is the schema descriptor for id field.
+	agentcredentialDescID := agentcredentialFields[0].Descriptor()
+	// agentcredential.DefaultID holds the default value on creation for the id field.
+	agentcredential.DefaultID = agentcredentialDescID.Default.(func() uuid.UUID)
+	agentenrollmenttokenFields := schema.AgentEnrollmentToken{}.Fields()
+	_ = agentenrollmenttokenFields
+	// agentenrollmenttokenDescCreatedAt is the schema descriptor for created_at field.
+	agentenrollmenttokenDescCreatedAt := agentenrollmenttokenFields[4].Descriptor()
+	// agentenrollmenttoken.DefaultCreatedAt holds the default value on creation for the created_at field.
+	agentenrollmenttoken.DefaultCreatedAt = agentenrollmenttokenDescCreatedAt.Default.(func() time.Time)
+	// agentenrollmenttokenDescID is the schema descriptor for id field.
+	agentenrollmenttokenDescID := agentenrollmenttokenFields[0].Descriptor()
+	// agentenrollmenttoken.DefaultID holds the default value on creation for the id field.
+	agentenrollmenttoken.DefaultID = agentenrollmenttokenDescID.Default.(func() uuid.UUID)
 	auditeventFields := schema.AuditEvent{}.Fields()
 	_ = auditeventFields
 	// auditeventDescAction is the schema descriptor for action field.
