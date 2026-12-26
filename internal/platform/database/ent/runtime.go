@@ -8,6 +8,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/schema"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
@@ -184,6 +185,82 @@ func init() {
 	environmentDescID := environmentFields[0].Descriptor()
 	// environment.DefaultID holds the default value on creation for the id field.
 	environment.DefaultID = environmentDescID.Default.(func() uuid.UUID)
+	operationFields := schema.Operation{}.Fields()
+	_ = operationFields
+	// operationDescKind is the schema descriptor for kind field.
+	operationDescKind := operationFields[3].Descriptor()
+	// operation.KindValidator is a validator for the "kind" field. It is called by the builders before save.
+	operation.KindValidator = func() func(string) error {
+		validators := operationDescKind.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(kind string) error {
+			for _, fn := range fns {
+				if err := fn(kind); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// operationDescIdempotencyKey is the schema descriptor for idempotency_key field.
+	operationDescIdempotencyKey := operationFields[4].Descriptor()
+	// operation.IdempotencyKeyValidator is a validator for the "idempotency_key" field. It is called by the builders before save.
+	operation.IdempotencyKeyValidator = func() func(string) error {
+		validators := operationDescIdempotencyKey.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(idempotency_key string) error {
+			for _, fn := range fns {
+				if err := fn(idempotency_key); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// operationDescRiverJobID is the schema descriptor for river_job_id field.
+	operationDescRiverJobID := operationFields[6].Descriptor()
+	// operation.RiverJobIDValidator is a validator for the "river_job_id" field. It is called by the builders before save.
+	operation.RiverJobIDValidator = operationDescRiverJobID.Validators[0].(func(int64) error)
+	// operationDescAttemptCount is the schema descriptor for attempt_count field.
+	operationDescAttemptCount := operationFields[7].Descriptor()
+	// operation.DefaultAttemptCount holds the default value on creation for the attempt_count field.
+	operation.DefaultAttemptCount = operationDescAttemptCount.Default.(int)
+	// operation.AttemptCountValidator is a validator for the "attempt_count" field. It is called by the builders before save.
+	operation.AttemptCountValidator = operationDescAttemptCount.Validators[0].(func(int) error)
+	// operationDescMaxAttempts is the schema descriptor for max_attempts field.
+	operationDescMaxAttempts := operationFields[8].Descriptor()
+	// operation.MaxAttemptsValidator is a validator for the "max_attempts" field. It is called by the builders before save.
+	operation.MaxAttemptsValidator = operationDescMaxAttempts.Validators[0].(func(int) error)
+	// operationDescTimeoutSeconds is the schema descriptor for timeout_seconds field.
+	operationDescTimeoutSeconds := operationFields[9].Descriptor()
+	// operation.TimeoutSecondsValidator is a validator for the "timeout_seconds" field. It is called by the builders before save.
+	operation.TimeoutSecondsValidator = operationDescTimeoutSeconds.Validators[0].(func(int) error)
+	// operationDescErrorCode is the schema descriptor for error_code field.
+	operationDescErrorCode := operationFields[11].Descriptor()
+	// operation.DefaultErrorCode holds the default value on creation for the error_code field.
+	operation.DefaultErrorCode = operationDescErrorCode.Default.(string)
+	// operation.ErrorCodeValidator is a validator for the "error_code" field. It is called by the builders before save.
+	operation.ErrorCodeValidator = operationDescErrorCode.Validators[0].(func(string) error)
+	// operationDescCreatedAt is the schema descriptor for created_at field.
+	operationDescCreatedAt := operationFields[12].Descriptor()
+	// operation.DefaultCreatedAt holds the default value on creation for the created_at field.
+	operation.DefaultCreatedAt = operationDescCreatedAt.Default.(func() time.Time)
+	// operationDescUpdatedAt is the schema descriptor for updated_at field.
+	operationDescUpdatedAt := operationFields[13].Descriptor()
+	// operation.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	operation.DefaultUpdatedAt = operationDescUpdatedAt.Default.(func() time.Time)
+	// operation.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	operation.UpdateDefaultUpdatedAt = operationDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// operationDescID is the schema descriptor for id field.
+	operationDescID := operationFields[0].Descriptor()
+	// operation.DefaultID holds the default value on creation for the id field.
+	operation.DefaultID = operationDescID.Default.(func() uuid.UUID)
 	projectFields := schema.Project{}.Fields()
 	_ = projectFields
 	// projectDescName is the schema descriptor for name field.

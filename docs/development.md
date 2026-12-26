@@ -42,6 +42,7 @@ Review `.env` before using it. The example uses these local addresses and ports:
 | Service | Address |
 | --- | --- |
 | Go server | `127.0.0.1:8080` |
+| Worker health endpoints | `127.0.0.1:8081` |
 | PostgreSQL | `127.0.0.1:55432` |
 | Valkey | `127.0.0.1:56379` |
 | Vite development server | Address printed by Vite (normally `localhost:5173`) |
@@ -49,6 +50,8 @@ Review `.env` before using it. The example uses these local addresses and ports:
 The relevant configuration includes:
 
 - `SWELLFIN_HTTP_ADDR` for the HTTP server.
+- `SWELLFIN_WORKER_HEALTH_ADDR` for worker health and readiness endpoints.
+- `SWELLFIN_WORKER_CONCURRENCY` for concurrent worker operations, defaulting to four.
 - `SWELLFIN_POSTGRES_USER`, `SWELLFIN_POSTGRES_PASSWORD`, `SWELLFIN_POSTGRES_DB`, `SWELLFIN_POSTGRES_PORT` and `SWELLFIN_DATABASE_URL` for PostgreSQL.
 - `SWELLFIN_VALKEY_PASSWORD`, `SWELLFIN_VALKEY_PORT` and `SWELLFIN_VALKEY_URL` for Valkey.
 - `SWELLFIN_SESSION_COOKIE_SECURE` for session cookie security.
@@ -56,6 +59,8 @@ The relevant configuration includes:
 Keep database URLs containing shell special characters such as `&` quoted in `.env`, as shown in `.env.example`. The example credentials are for local development only. Never commit your real `.env` file.
 
 For local development over plain HTTP, explicitly set `SWELLFIN_SESSION_COOKIE_SECURE=false` in your local `.env` if necessary. Keep secure cookies enabled for HTTPS and non-development environments.
+
+Configure the encryption provider and initialize a local keyring if required. See [Secret Management](secret-management.md) for configuration and keyring initialization.
 
 ## Start PostgreSQL and Valkey
 
@@ -76,7 +81,14 @@ docker compose --env-file .env \
 
 ## Apply database migrations
 
-Run the existing migrations against the configured development database. The subprocess exports the local environment without changing the environment of your outer shell.
+The application uses two separate versioned migration mechanisms:
+
+- Atlas manages the application schema generated from Ent.
+- River manages its durable PostgreSQL job queue schema.
+
+Both migration sets use the configured PostgreSQL database and must be applied before starting the worker.
+
+Run the migrations against the configured development database. The subprocess exports the local environment without changing the environment of your outer shell.
 
 ```bash
 (
@@ -87,10 +99,20 @@ Run the existing migrations against the configured development database. The sub
 
   atlas migrate apply --env local
   atlas migrate status --env local
+
+  go run ./cmd/cli jobs migrate
 )
 ```
 
-The equivalent Moon migration tasks are `backend:migrate-apply` and `backend:migrate-status`.
+The equivalent Moon migration tasks are:
+
+```bash
+moon run backend:migrate-apply
+moon run backend:migrate-status
+moon run backend:jobs-migrate
+```
+
+River migrations are applied explicitly and track their own migration history. Workers validate the River migration state at startup instead of automatically modifying the database schema.
 
 ## Initialize the first account and workspace
 
@@ -110,17 +132,55 @@ For supported options, run `go run ./cmd/cli setup --help`.
 
 ## Start the application
 
-Run the Go server and web application in separate terminals from the root of the repository:
+Run the Go server, background worker and web application in separate terminals from the root of the repository.
+
+Start the backend:
 
 ```bash
 moon run backend:dev
 ```
+
+Start the background worker:
+
+```bash
+moon run backend:dev-worker
+```
+
+Start the web application:
 
 ```bash
 moon run web:dev
 ```
 
 Open the address printed by Vite and sign in with the account created during setup. The Vite development proxy forwards authentication requests and WebSocket traffic to the Go server.
+
+### Worker health and readiness
+
+The worker exposes dedicated health endpoints:
+
+```bash
+curl -i http://127.0.0.1:8081/healthz
+
+curl -i http://127.0.0.1:8081/readyz
+```
+
+Both endpoints should return HTTP 200 when the worker is running and PostgreSQL is reachable.
+
+The readiness endpoint returns HTTP 503 when the worker is not ready or PostgreSQL is unavailable.
+
+The worker processes durable operations independently of the HTTP server. See [Durable Job Execution](job-execution.md) for lifecycle management, retries, cancellation and reconciliation.
+
+### Build backend executables
+
+```bash
+moon run backend:build
+moon run backend:build-worker
+```
+
+The resulting executables are:
+
+- `bin/swellfin-server`
+- `bin/swellfin-worker`
 
 ## Quality checks
 
@@ -146,7 +206,7 @@ This checks formatting, runs Oxlint with warnings treated as failures, and perfo
 
 The integration suites use `SWELLFIN_TEST_DATABASE_URL` and `SWELLFIN_TEST_VALKEY_URL`. Never point these variables at development or production data.
 
-The following subshell reuses the Compose configuration with a separate project name, separate ports and a fresh `swellfin_test` database. It applies the migrations, runs all Go tests without cached results and deletes **only the temporary test stack and its volumes** when the subshell exits.
+The following subshell reuses the Compose configuration with a separate project name, separate ports and a fresh `swellfin_test` database. It applies the Atlas and River migrations, runs all Go tests without cached results and deletes **only the temporary test stack and its volumes** when the subshell exits.
 
 Run it from the repository root with Bash or Zsh. The example ports `55433` and `56380` must be available. Do not run multiple copies on the same ports at the same time.
 
@@ -177,11 +237,31 @@ Run it from the repository root with Bash or Zsh. The example ports `55433` and 
   atlas migrate apply --env local
   atlas migrate status --env local
 
+  go run ./cmd/cli jobs migrate
+
   go test -count=1 -v ./...
+
+  go test -race -count=1 -v \
+    ./internal/platform/database \
+    ./internal/platform/jobs \
+    ./internal/modules/operations \
+    ./internal/bootstrap
 )
 ```
 
 The test passwords above are disposable local values, intentionally unrelated to real credentials. Do not remove the test project override or substitute a development database URL. GitHub Actions uses its own disposable infrastructure with the same test environment variables.
+
+Worker integration tests create isolated test queues. Do not start a development worker against the integration-test database.
+
+### OpenBao integration test
+
+The live OpenBao TLS integration test can be run separately:
+
+```bash
+bash scripts/test-openbao.sh
+```
+
+It requires a supported container runtime, OpenSSL, curl and Go. The script starts an isolated disposable OpenBao instance.
 
 ## Database schema changes
 
@@ -202,6 +282,14 @@ moon run backend:migrate-status
 
 Replace `add_example_field` with a name describing the actual change. Commit the schema, generated code, migration and updated migration checksum together.
 
+River migration upgrades are tied to the pinned River module version. Review upstream migration changes before updating River and apply the queue migrations explicitly:
+
+```bash
+moon run backend:jobs-migrate
+```
+
+Do not manually modify River's generated queue schema through Ent or Atlas.
+
 ## Dependency checks
 
 Dependabot checks Go modules, pnpm packages, GitHub Actions and Compose images. CI additionally runs Go vulnerability analysis and pnpm auditing. To run the vulnerability checks manually from the root, using the same scanner version and severity threshold as the current workflow:
@@ -215,7 +303,9 @@ Inspect the [CI workflow](../.github/workflows/ci.yml) and [Dependabot configura
 
 ## Stop development services
 
-Stop both development processes with Ctrl+C, then stop infrastructure without deleting its volumes:
+Stop the server, worker and web development processes with Ctrl+C, then stop infrastructure without deleting its volumes.
+
+The worker performs a graceful shutdown, stops fetching new jobs and allows active operations to complete within its shutdown deadline.
 
 ```bash
 docker compose --env-file .env \

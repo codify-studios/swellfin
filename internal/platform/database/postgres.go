@@ -47,3 +47,7 @@ func (s *Store) Ping(ctx context.Context) error {
 func (s *Store) Close() error {
 	return s.Client.Close()
 }
+
+func (s *Store) SQLDB() *sql.DB {
+	return s.db
+}

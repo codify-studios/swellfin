@@ -15,6 +15,7 @@ import (
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/auditevent"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/deploymenttarget"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/environment"
+	"github.com/codify-studios/swellfin/internal/platform/database/ent/operation"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/project"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secret"
 	"github.com/codify-studios/swellfin/internal/platform/database/ent/secretversion"
@@ -84,6 +85,7 @@ func checkColumn(t, c string) error {
 			auditevent.Table:          auditevent.ValidColumn,
 			deploymenttarget.Table:    deploymenttarget.ValidColumn,
 			environment.Table:         environment.ValidColumn,
+			operation.Table:           operation.ValidColumn,
 			project.Table:             project.ValidColumn,
 			secret.Table:              secret.ValidColumn,
 			secretversion.Table:       secretversion.ValidColumn,

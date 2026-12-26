@@ -24,6 +24,7 @@ func main() {
 	root.AddCommand(
 		cli.NewSetupCommand(),
 		cli.NewSecretsCommand(),
+		cli.NewJobsCommand(),
 	)
 
 	if err := root.Execute(); err != nil {

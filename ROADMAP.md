@@ -14,6 +14,7 @@ swellfin is an open-source, self-hostable application delivery and operations pl
 - Project-scoped environment management, including the environment lifecycle.
 - Workspace-owned Docker Engine and Podman target metadata, lifecycle and explicit environment bindings.
 - Versioned, scoped encrypted secret storage, local keyring and OpenBao Transit wrapping providers, privileged secret lifecycle and key rotation maintenance.
+- Durable PostgreSQL-backed River jobs, transactional enqueueing, persistent operation state, retries, cancellation, reconciliation and a separate worker process.
 - Centrifuge RPC and workspace events over WebSocket, including distributed event delivery and authorization refresh.
 - Structured logging, server-generated request IDs and transactional audit events for project, environment and target mutations, including environment-to-target assignments, and secret lifecycle and wrapping-key changes.
 - Authentication and initial setup audit logging.
@@ -82,7 +83,10 @@ Checkboxes describe the currently known implementation progress. GitHub Issues r
   - Local keyring and optional OpenBao Transit with verified TLS; key versioning, bounded rewrapping, provider migration and documented backup/recovery. Live OpenBao integration and simulated rotation tests.
   - See [Secret Management](docs/secret-management.md). The implementation provides the storage foundation; agent token hashing, runtime credential consumption, further transport crypto agility and downstream redaction must be verified with their respective integrations.
   - Future optional HashiCorp Vault provider compatibility remains a separate integration, not current support.
-- [ ] [Introduce durable River jobs and worker execution (#34)](https://github.com/codify-studios/swellfin/issues/34)
+- [x] [Introduce durable River jobs and worker execution (#34)](https://github.com/codify-studios/swellfin/issues/34)
+  - Versioned River migrations, shared Ent/SQL transactions, persistent workspace-scoped operation state and idempotent enqueueing.
+  - Separate worker process, bounded concurrency and retries, execution tokens, cancellation, reconciliation, health checks and graceful shutdown.
+  - Go integration tests for concurrent execution, duplicate delivery, rollback, cancellation, simulated crash recovery and worker restart. See [Durable Job Execution](docs/job-execution.md).
 - [ ] [Implement secure deployment agent enrollment and protocol (#35)](https://github.com/codify-studios/swellfin/issues/35)
   - Outbound authenticated connectivity, single-use enrollment tokens, rotating machine credentials and revocation.
   - Typed provider operations instead of unrestricted remote shell execution.
